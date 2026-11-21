@@ -27,7 +27,8 @@ not by program or day ("everything I did on Upper 2 in October").
 - Carry-over (006) falls back to the exercise's most recent logged set when no
   track exists for it, so deleting an old program doesn't lose working weights.
 - A program can't be edited while a workout is open. The user finishes or
-  discards it first.
+  discards it first. Amended 2026-11-21: except adding or deleting an exercise
+  on the day being run, from the workout screen (012).
 
 ## Alternatives considered
 

@@ -3,7 +3,7 @@
 Status: Phase 1, complete. Describes what v1 must do, not how it's built. The
 data model (`data-model.md`) satisfies everything here.
 
-Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011.
+Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012.
 
 ## Concepts
 
@@ -122,7 +122,9 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011.
       so the same day is suggested again.
 18. If a workout is open and the user picks a different day, changes the active
     program, starts an off-program workout, or edits a program, the app first
-    asks the user to finish or discard the open workout.
+    asks the user to finish or discard the open workout. The exception is
+    adding or deleting an exercise on the day being run, from the workout
+    screen (28, 29).
 
 ## Off-program logging
 
@@ -174,6 +176,41 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011.
     leaves before tapping OK, the screen comes back on Resume, and Finish
     workout shows it before submitting.
 27. Only workouts run from the active program move tracks.
+
+## Changing a workout's exercises
+
+A program day is a default list of exercises. The user can change it mid-workout
+for today only, or for the program from then on (012).
+
+28. The user can swipe an exercise away and choose:
+    - **Remove from today:** delete its sets in this workout, and any confirmed
+      target. It no longer counts as unfinished, and Resume skips it. Offered in
+      every workout.
+    - **Delete from program day:** remove it from today as above, and delete its
+      slot from the day (and its track, if no other slot uses it). Offered only
+      for a planned exercise in a workout run from the active program. Past
+      workouts keep their sets (010).
+
+    Each asks the user to confirm. There's no undo. Removing exercises until no
+    logged sets remain deletes the workout, as if it never started (13), so the
+    same day is suggested again.
+
+29. The user can add an exercise, picking one or creating one (as in 19), and
+    choose:
+    - **Add for today:** logged as in freeform, with no targets or planned sets.
+      It's never unfinished, has no confirm screen, and never moves a track.
+      Offered in program and off-program-day workouts.
+    - **Add to program day:** add it to the day as a slot, using the program
+      editor's form, pre-filled as in 8. From then on it's a planned exercise
+      like any other. Offered only in a workout run from the active program.
+
+    It goes right after the exercise with the most recently logged set, or at
+    the end if nothing is logged yet. A new slot takes the matching place in the
+    day.
+
+Changes to today's list made before the first logged set stay on screen only and
+are lost if the page reloads, like unconfirmed values (22). Changes to the
+program day are saved right away.
 
 ## Checked against the example split
 

@@ -54,11 +54,14 @@ end $$;
 \set s_lat1  '''b0000000-0000-0000-0000-000000000002'''
 \set s_lat2  '''b0000000-0000-0000-0000-000000000003'''
 \set s_dips  '''b0000000-0000-0000-0000-000000000004'''
+\set s_dips1 '''b0000000-0000-0000-0000-000000000005'''
 \set w1     '''f0000000-0000-0000-0000-000000000001'''
 \set w2     '''f0000000-0000-0000-0000-000000000002'''
 \set we1    '''90000000-0000-0000-0000-000000000001'''
 \set we2    '''90000000-0000-0000-0000-000000000002'''
 \set we3    '''90000000-0000-0000-0000-000000000003'''
+\set we4    '''90000000-0000-0000-0000-000000000004'''
+\set we5    '''90000000-0000-0000-0000-000000000005'''
 
 insert into users values (:me, 'me@example.com'),
                          (:friend, 'friend@example.com');
@@ -223,6 +226,30 @@ select must_fail(format($$update exercises set measurement_type = 'time'
 select must_fail(format($$delete from exercises where id = %L$$, :press),
   'delete an exercise that has logs');
 
+-- Mid-workout changes (req 28, 29). Add for today: dips, no slot.
+insert into workout_exercises (id, user_id, workout_id, exercise_id,
+                               measurement_type, position) values
+  (:we4, :me, :w1, :dips, 'reps', 3);
+insert into sets (user_id, workout_exercise_id, measurement_type, set_number,
+                  reps) values (:me, :we4, 'reps', 1, 10);
+select must_equal('ok', 'ok', 'add an exercise for today to a program workout');
+
+-- Add to program day: a new slot on Upper 1 sharing the dips track, logged
+-- today, then removed from today (its sets are deleted by the app).
+insert into slots (id, user_id, program_id, day_id, track_id, exercise_id,
+                   position, set_count) values
+  (:s_dips1, :me, :ul, :up1, :tdips, :dips, 6, 3);
+insert into workout_exercises (id, user_id, workout_id, exercise_id,
+                               measurement_type, slot_id, position) values
+  (:we5, :me, :w1, :dips, 'reps', :s_dips1, 4);
+update workout_exercises set removed_at = now() where id = :we5;
+select must_equal((select count(*)::text from workout_exercises
+  where workout_id = :w1 and removed_at is null), '3',
+  'remove a planned exercise from today');
+select must_fail(format($$update workout_exercises set next_reps = 8,
+  confirmed_at = now() where id = %L$$, :we5),
+  'confirmed target on an exercise removed from today');
+
 -- Confirm screen: OK with 7 @ 110, then submit.
 update workout_exercises set next_reps = 7, next_weight_lb = 110,
   confirmed_at = now() where id = :we1;
@@ -283,7 +310,10 @@ select must_equal((select count(*)::text from tracks where program_id = :ul),
   '0', 'program delete removes its tracks');
 select must_equal((select count(*)::text from sets s
   join workout_exercises we on we.id = s.workout_exercise_id
-  where we.workout_id = :w1), '4', 'logged sets survive the program delete');
+  where we.workout_id = :w1), '5', 'logged sets survive the program delete');
+select must_equal((select coalesce(slot_id::text, 'empty') || '|' ||
+  (removed_at is not null)::text from workout_exercises where id = :we5),
+  'empty|true', 'removed exercise survives its slot''s delete');
 
 -- ================================================ Delete account
 delete from users where id = :me;

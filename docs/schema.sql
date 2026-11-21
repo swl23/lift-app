@@ -141,11 +141,12 @@ create table workout_exercises (
   workout_id       uuid not null,
   exercise_id      uuid not null,
   measurement_type text not null,
-  slot_id          uuid, -- empty for freeform, or after the slot is deleted
+  slot_id          uuid, -- empty for freeform, added for today, slot deleted
   position         integer not null check (position >= 1),
   next_reps        integer check (next_reps between 1 and 200),
   next_weight_lb   numeric(6, 2) check (next_weight_lb > 0),
   confirmed_at     timestamptz,
+  removed_at       timestamptz, -- removed from today (req 28)
   unique (id, user_id, measurement_type),
   unique (workout_id, position) deferrable initially deferred,
   foreign key (workout_id, user_id)
@@ -157,7 +158,12 @@ create table workout_exercises (
     references exercises (id, measurement_type)
     deferrable initially deferred,
   foreign key (slot_id, exercise_id)
-    references slots (id, exercise_id) on delete set null (slot_id)
+    references slots (id, exercise_id) on delete set null (slot_id),
+  -- A removed exercise has no confirmed target. Its sets are deleted by the
+  -- app, since checking them would need a trigger (011).
+  check (removed_at is null
+         or (confirmed_at is null and next_reps is null
+             and next_weight_lb is null))
 );
 
 create table sets (

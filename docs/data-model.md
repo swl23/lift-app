@@ -5,7 +5,7 @@ Status: Phase 1, complete. Describes the tables that store everything in
 `schema-tests.sql` checks them against the use cases below. The interactive
 diagram is the "Lift App Data Model" artifact.
 
-Related records: 005, 006, 008, 009, 010, 011.
+Related records: 005, 006, 008, 009, 010, 011, 012.
 
 ## The big idea
 
@@ -116,19 +116,25 @@ after the day is deleted, history by program isn't kept (010).
 
 One exercise inside one workout.
 
-| Column             | Notes                                              |
-| ------------------ | -------------------------------------------------- |
-| `id`, `user_id`    |                                                    |
-| `workout_id`       |                                                    |
-| `exercise_id`      | Always filled. History is read by exercise (010)   |
-| `measurement_type` | Copy of the exercise's type. Locks it once logged  |
-| `slot_id`          | Empty for freeform, or after the slot is deleted   |
-| `position`         | Order within the workout, unique in the workout    |
-| `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)  |
-| `next_weight_lb`   | Confirmed next weight, above 0. Empty = bodyweight |
-| `confirmed_at`     | When OK was tapped. Empty = not confirmed yet      |
+| Column             | Notes                                                |
+| ------------------ | ---------------------------------------------------- |
+| `id`, `user_id`    |                                                      |
+| `workout_id`       |                                                      |
+| `exercise_id`      | Always filled. History is read by exercise (010)     |
+| `measurement_type` | Copy of the exercise's type. Locks it once logged    |
+| `slot_id`          | Empty for freeform, added for today, or slot deleted |
+| `position`         | Order within the workout, unique in the workout      |
+| `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)    |
+| `next_weight_lb`   | Confirmed next weight, above 0. Empty = bodyweight   |
+| `confirmed_at`     | When OK was tapped. Empty = not confirmed yet        |
+| `removed_at`       | Removed from today (req 28). Empty = still on        |
 
 When `slot_id` is filled, `exercise_id` must match the slot's exercise.
+
+A planned exercise removed from today keeps its row with `removed_at` filled, so
+Resume and Finish skip it after the user leaves the app. It has no sets and no
+confirmed target, and history views skip it. An exercise added for today and
+then removed is simply deleted (012).
 
 ### sets
 
@@ -166,6 +172,7 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - Double progression without a rep range and target.
 - Single progression without a target, or with a rep range.
 - A freeform workout with a day; a submitted time on an open workout.
+- A confirmed target on an exercise removed from today.
 - Deleting an exercise that has logs or is on a program.
 - Deleting a track a slot still uses.
 
@@ -177,7 +184,12 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - A logged slot being on the workout's day.
 - Starting a `program` or `off_program_day` workout with its day filled.
 - Requiring OK on the confirm screen before submitting (req 26).
-- Blocking program edits while a workout is open (req 18).
+- Blocking program edits while a workout is open (req 18), except adding or
+  deleting an exercise on the day being run, and only in a `program` workout
+  (req 28, 29).
+- Deleting a removed exercise's sets, and deleting the workout when no logged
+  sets remain (req 28).
+- Placing an added exercise after the most recently logged one (req 29).
 - Picking a new active program when the active one is deleted.
 - Copying confirmed targets to tracks only on submit, and only for `program`
   workouts (req 25, 27).
