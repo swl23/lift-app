@@ -3,7 +3,7 @@
 Status: Phase 1, complete. Describes what v1 must do, not how it's built. The
 data model (`data-model.md`) satisfies everything here.
 
-Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012.
+Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
 
 ## Concepts
 
@@ -15,8 +15,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012.
   - **Time:** duration per set.
   - **Done:** each set is marked done or not done.
 - **Program:** a user's split. An ordered list of days that repeats.
-- **Active program:** the one program the app opens to and tracks the next day
-  for.
+- **Active program:** the program the app opens to and tracks the next day for.
+  There's at most one; there can be none (013).
 - **Day:** an ordered list of slots.
 - **Slot:** an exercise placed on a day, with a set count and targets for that
   program.
@@ -89,8 +89,10 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012.
     them, including their days and slots. Deleting never removes logged sets:
     past workouts keep their exercises and sets, but lose their link to the
     deleted program, day or slot (010).
-11. Exactly one program is the user's active program. The app opens to it. The
-    user can change which program is active at any time.
+11. At most one program is the user's active program. The app opens to it. The
+    user can change which program is active at any time. Deleting the active
+    program leaves none active: the app asks the user to pick one, or, if no
+    programs are left, offers to create one or start a freeform workout (013).
 12. Each program remembers which of its days is next. Switching away and back
     picks up where it left off.
 
@@ -121,10 +123,11 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012.
       sets?"), delete the workout and all its logs. The next day doesn't change,
       so the same day is suggested again.
 18. If a workout is open and the user picks a different day, changes the active
-    program, starts an off-program workout, or edits a program, the app first
-    asks the user to finish or discard the open workout. The exception is
-    adding or deleting an exercise on the day being run, from the workout
-    screen (28, 29).
+    program, starts an off-program workout, or edits the active program or the
+    program the open workout's day comes from, the app first asks the user to
+    finish or discard the open workout. Other programs and exercises can be
+    edited freely. The exception is adding or deleting an exercise on the day
+    being run, from the workout screen (28, 29).
 
 ## Off-program logging
 

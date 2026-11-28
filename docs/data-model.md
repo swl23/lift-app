@@ -5,7 +5,7 @@ Status: Phase 1, complete. Describes the tables that store everything in
 `schema-tests.sql` checks them against the use cases below. The interactive
 diagram is the "Lift App Data Model" artifact.
 
-Related records: 005, 006, 008, 009, 010, 011, 012.
+Related records: 005, 006, 008, 009, 010, 011, 012, 013.
 
 ## The big idea
 
@@ -184,13 +184,13 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - A logged slot being on the workout's day.
 - Starting a `program` or `off_program_day` workout with its day filled.
 - Requiring OK on the confirm screen before submitting (req 26).
-- Blocking program edits while a workout is open (req 18), except adding or
-  deleting an exercise on the day being run, and only in a `program` workout
-  (req 28, 29).
+- Blocking edits to the active program, and to the program the open workout's
+  day comes from, while a workout is open (req 18), except adding or deleting an
+  exercise on the day being run, and only in a `program` workout (req 28, 29).
 - Deleting a removed exercise's sets, and deleting the workout when no logged
   sets remain (req 28).
 - Placing an added exercise after the most recently logged one (req 29).
-- Picking a new active program when the active one is deleted.
+- Leaving no program active when the active one is deleted (req 11, 013).
 - Copying confirmed targets to tracks only on submit, and only for `program`
   workouts (req 25, 27).
 - Keeping targets at or above their exercise's lowest weight, and allowing a

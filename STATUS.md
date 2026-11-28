@@ -61,10 +61,11 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 - `docs/schema.sql`, `docs/schema-tests.sql`: exact Postgres schema and its
   use-case tests. Needs PostgreSQL 15+. Local install: Homebrew `postgresql@16`,
   keg-only, so binaries are in `/opt/homebrew/opt/postgresql@16/bin`.
-- `docs/decisions/`: records 001–012. Latest: 012, program days are editable
-  defaults (add and remove exercises mid-workout); 010 amended to match. 006
-  amended 2026-11-17 to add single progression; 009 amended 2026-11-17 to add
-  typed values and lowest weight.
+- `docs/decisions/`: records 001–013. Latest: 013, the active program is
+  optional (deleting it leaves none active; req 11 and 18 updated). 012, program
+  days are editable defaults (add and remove exercises mid-workout); 010 amended
+  to match. 006 amended 2026-11-17 to add single progression; 009 amended
+  2026-11-17 to add typed values and lowest weight.
 - `docs/later.md`: deferred features (offline sync, tags, timed progression,
   progress charts, TypeScript, hiding exercises).
 - `examples/current-program.md`: my 4-day split, used as example data only.
