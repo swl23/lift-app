@@ -44,7 +44,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
 1. The user creates an exercise by giving it a name and choosing a measurement
    type. A reps exercise also needs a lowest weight: Bodyweight, or a weight
    such as the bar's. There's no default; the user picks one. Targets can't go
-   below it; logged sets can, so the log records what was actually done.
+   below it; logged sets can, so the log records what was actually done. A typed
+   weight opens a decimal keypad, not the full keyboard.
 2. The measurement type applies everywhere the exercise is used.
 3. The measurement type can't be changed once the exercise has any logged sets.
    To measure a movement another way, the user creates a new exercise.
@@ -67,8 +68,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
    increment. If no track exists for the exercise (it's new, or its programs
    were deleted) but it has logged sets, the new track is pre-filled with the
    weight and reps of its most recent set in a submitted workout. An exercise
-   with neither starts with empty values. Either way the increment defaults to
-   5 lb, and the user can change everything before saving the program.
+   with neither starts with empty values. Either way the increment defaults to 5
+   lb, and the user can change everything before saving the program.
 9. Each track has a progression rule. v1 has three:
    - **Single progression:** reps exercises with a fixed rep target and no
      range. Hitting the target on all sets adds the track's weight increment
@@ -85,10 +86,10 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
 
 ## Programs
 
-10. A user can have several programs saved, and can edit or delete any of
-    them, including their days and slots. Deleting never removes logged sets:
-    past workouts keep their exercises and sets, but lose their link to the
-    deleted program, day or slot (010).
+10. A user can have several programs saved, and can edit or delete any of them,
+    including their days and slots. Deleting never removes logged sets: past
+    workouts keep their exercises and sets, but lose their link to the deleted
+    program, day or slot (010).
 11. At most one program is the user's active program. The app opens to it. The
     user can change which program is active at any time. Deleting the active
     program leaves none active: the app asks the user to pick one, or, if no
@@ -164,8 +165,9 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
 24. The confirm screen has a weight row and a reps row, each with − and +
     buttons, and an OK button. The user can change either value before tapping
     OK (see 009):
-    - Tapping either value lets the user type one. The buttons change it by
-      2.5 lb or 1 rep from whatever it is now.
+    - Tapping either value lets the user type one, on a number keypad (decimal
+      for weight). The buttons change it by 2.5 lb or 1 rep from whatever it is
+      now.
     - Weight can't go below the exercise's lowest weight (1). If that's
       Bodyweight, the row shows "Bodyweight," + adds weight, and − from 2.5 lb
       or less returns to Bodyweight. There's no upper limit.

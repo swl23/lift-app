@@ -40,11 +40,15 @@ Order:
 
 ## Next step
 
-Step 6b: settle and test the rest of step 6: guards and program edits from
-data-model.md's app list (block program edits while a workout is open,
-start-with-day, logged slot on the day, new active program, lowest weight on
-create) and picking a new slot's track (req 8). Check which are already covered
-by earlier modules first.
+Step 6c: settle and test the rest of step 6: start-with-day, leaving no program
+active when the active one is deleted (013), and picking a new slot's track (req
+8). Check which are already covered by earlier modules first (`workout.js`
+already throws on a null `day_id` at start).
+
+Step 6b done 2026-11-28: `src/core/guards.js` (block actions while a workout is
+open, logged slot on the day, lowest weight on create; records 010, 012, 013,
+req 1, 18, 19) passes 55 tests; 274 in all. Typed weights use a decimal keypad
+(req 1, 24), and `exerciseErrors` still rejects NaN.
 
 Step 6a done 2026-11-28: `src/core/workoutChanges.js` (mid-workout add and
 remove, record 012, req 28–29) passes 61 tests; 219 in all.
