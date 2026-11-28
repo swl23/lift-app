@@ -5,10 +5,10 @@ phase: the first unchecked item under "Status" in @README.md.
 
 ## How to help
 
-- Each phase runs: discuss → record any decisions → Claude writes the test
-  file, opening with a short spec comment (inputs, outputs, choices) → I
-  write code until the tests pass → Claude reviews it like a pull request → I
-  commit → checkpoint before the next phase.
+- Each phase runs: discuss → record any decisions → Claude writes the test file,
+  opening with a short spec comment (inputs, outputs, choices) → I write code
+  until the tests pass → Claude reviews it like a pull request → I commit →
+  checkpoint before the next phase.
 - Ask questions before starting a new phase. Use cases are a good way to resolve
   questions.
 - Explain trade-offs before code. I write core logic and React myself; you can
@@ -31,8 +31,13 @@ phase: the first unchecked item under "Status" in @README.md.
   whether TypeScript is worth adopting. Prettier, 80 columns. Never mention
   Prettier or what you did to fit its formatting; just follow it silently.
 - Tests: `node:test` via `npm test`. Specs live as a comment at the top of each
-  test file. Code is colocated by module (`nextDay.js` + `nextDay.test.js`);
-  a module moves into its own folder only if it outgrows two files.
+  test file. Code is colocated by module (`nextDay.js` + `nextDay.test.js`); a
+  module moves into its own folder only if it outgrows two files.
+- Test specs: for each function, give where it fits in the app (which screen or
+  moment calls it, and why), its inputs (every parameter, including what null
+  means), its output (one line per rule), and what it throws. Write fixtures out
+  in full, with a comment on what each represents; readability beats helper
+  functions.
 - Commits: `type: summary` (refer to commit types articulated here:
   https://www.conventionalcommits.org/en/v1.0.0/).
 - Periodically review decision records and requirements doc to check if there
