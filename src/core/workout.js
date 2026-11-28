@@ -27,10 +27,15 @@ function unfinishedSlots(workout, slots, workoutExercises) {
     );
 
     workoutExercises.forEach((exercise) => {
-      if (exercise.sets.length < exercise.set_count) {
+      const exerciseSlot = slots.find((slot) => slot.id === exercise.slot_id);
+      if (
+        exercise.sets.length < exercise.set_count &&
+        exercise.removed_at === null &&
+        exerciseSlot
+      ) {
         unfinished.push({
           slot_id: exercise.slot_id,
-          position: slots.find((slot) => slot.id === exercise.slot_id).position,
+          position: exerciseSlot.position,
         });
       }
     });
@@ -62,7 +67,10 @@ function resumeSlotId(workout, slots, workoutExercises) {
 }
 
 function lastLoggedExerciseId(workoutExercises) {
-  if (workoutExercises.length === 0) {
+  if (
+    workoutExercises.length === 0 ||
+    !workoutExercises.some((exercise) => exercise.sets.length > 0)
+  ) {
     return null;
   } else {
     const times = workoutExercises.map((exercise) => ({

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-21
+Last updated: 2026-11-28
 
 A short snapshot of where the project stands, so a new chat can pick up without
 rereading the whole repo. Claude updates this file as part of any commit that
@@ -40,12 +40,14 @@ Order:
 
 ## Next step
 
-Step 6: Claude writes the test file. Mid-workout changes are settled (record
-012, req 28–29): swipe to remove from today or delete from the program day; add
-for today or add to the program day; an added exercise goes after the most
-recently logged one; removing every logged set deletes the workout. This also
-settled the slot-deletion question: a slot can be deleted mid-workout only from
-the workout screen, for the day being run.
+Step 6b: settle and test the rest of step 6: guards and program edits from
+data-model.md's app list (block program edits while a workout is open,
+start-with-day, logged slot on the day, new active program, lowest weight on
+create) and picking a new slot's track (req 8). Check which are already covered
+by earlier modules first.
+
+Step 6a done 2026-11-28: `src/core/workoutChanges.js` (mid-workout add and
+remove, record 012, req 28–29) passes 61 tests; 219 in all.
 
 Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 `exercisesToConfirm` directly, so the confirm rule lives only in

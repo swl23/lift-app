@@ -1,6 +1,6 @@
 /*
  * Workout lifecycle: start, resume, finish, discard, submit.
- * Decisions 007, 008, 009; requirements 13, 15–17, 21, 25–27.
+ * Decisions 007, 008, 009, 012; requirements 13, 15–17, 21, 25–28.
  *
  * Inputs are table rows, column names unchanged:
  *   workout  { kind, status, day_id }
@@ -8,10 +8,13 @@
  *            ([] for freeform)
  *   workoutExercises
  *            [{ id, slot_id, track_id, position, measurement_type,
- *               set_count, confirmed_at, next_reps, next_weight_lb, sets }]
+ *               set_count, confirmed_at, next_reps, next_weight_lb,
+ *               removed_at, sets }]
  *            any order. The same shape as exercisesToConfirm's input, plus
- *            slot_id, track_id and the confirmed next values. slot_id,
- *            track_id and set_count are null in freeform.
+ *            slot_id, track_id, the confirmed next values and removed_at.
+ *            slot_id, track_id and set_count are null in freeform and for
+ *            an exercise added for today (req 29). removed_at is filled
+ *            when a planned exercise was removed from today (req 28).
  *            sets: [{ set_number, logged_at }] (logged_at is a Date)
  *   program  { id, next_day_id }  the active program, or null if none
  *   days     [{ id, position }]   the active program's days
@@ -23,7 +26,9 @@
  *
  * unfinishedSlots(workout, slots, workoutExercises) -> [slot id]
  *   Slots with fewer sets logged than set_count, including slots with no
- *   sets at all, in slot position order. Always [] for freeform.
+ *   sets at all, in slot position order. Skips a slot whose exercise was
+ *   removed from today, exercises with no slot, and rows whose slot isn't
+ *   in slots. Always [] for freeform.
  *
  * resumeSlotId(workout, slots, workoutExercises) -> slot id | null
  *   Where Resume lands in a planned workout: the first unfinished slot. null
@@ -31,7 +36,8 @@
  *
  * lastLoggedExerciseId(workoutExercises) -> workout exercise id | null
  *   Where Resume lands in a freeform workout: the exercise holding the most
- *   recently logged set. null if nothing is logged.
+ *   recently logged set. null if nothing is logged, including when every
+ *   row has no sets.
  *
  * finishMessage(unfinishedCount) -> text
  *   0: "End workout?"  1: "End workout? 1 exercise unfinished"
@@ -53,8 +59,9 @@
  *   anything (req 26: the confirm screens come before submitting).
  *
  * Choices:
- *   - A workout exercise row is created when its first set is logged, so an
- *     untouched slot has no row. That's why the plan comes from slots.
+ *   - From the first logged set, every slot has a row (see todayList in
+ *     workoutChanges.js), but the plan still comes from slots, so a slot
+ *     with no row counts as unfinished too.
  *   - Unfinished counts every measurement type, not only reps.
  *   - Unfinished order comes from slot position. A workout exercise's
  *     position is its order within the workout, which can differ.
@@ -132,6 +139,7 @@ const benchDone = {
   confirmed_at: at("19:00"),
   next_reps: 9,
   next_weight_lb: 135,
+  removed_at: null,
   sets: sets(3),
 };
 // Bench, 2 of 3 sets: no confirm screen yet, so nothing confirmed.
@@ -164,7 +172,18 @@ const rowsDone = {
   confirmed_at: at("19:00"),
   next_reps: 8,
   next_weight_lb: 115,
+  removed_at: null,
   sets: sets(3),
+};
+
+// Rows, removed from today: no sets, nothing confirmed (req 28).
+const rowsRemoved = {
+  ...rowsDone,
+  sets: [],
+  confirmed_at: null,
+  next_reps: null,
+  next_weight_lb: null,
+  removed_at: at("18:30"),
 };
 
 // Curls, 3 of 3 sets, confirmed: 12 reps at 25 lb next time.
@@ -178,6 +197,7 @@ const curlsDone = {
   confirmed_at: at("19:00"),
   next_reps: 12,
   next_weight_lb: 25,
+  removed_at: null,
   sets: sets(3),
 };
 // Curls, 1 of 3 sets: nothing confirmed.
@@ -200,6 +220,7 @@ const freeformDips = {
   confirmed_at: null,
   next_reps: null,
   next_weight_lb: null,
+  removed_at: null,
   sets: sets(2),
 };
 const freeformPullups = {
@@ -212,6 +233,7 @@ const freeformPullups = {
   confirmed_at: null,
   next_reps: null,
   next_weight_lb: null,
+  removed_at: null,
   sets: sets(3),
 };
 
@@ -298,6 +320,7 @@ describe("unfinishedSlots", () => {
       confirmed_at: null,
       next_reps: null,
       next_weight_lb: null,
+      removed_at: null,
       sets: sets(1),
     };
     const logs = [benchDone, rowsDone, curlsDone, plank];
@@ -336,6 +359,60 @@ describe("unfinishedSlots", () => {
     ]);
   });
 
+  test("a slot whose row has no sets yet is unfinished", () => {
+    // From the first set, every slot has a row (todayList). Rows' row has
+    // no sets yet.
+    const rowsUntouched = { ...rowsDone, sets: [], confirmed_at: null };
+    const logs = [benchDone, rowsUntouched, curlsDone];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), ["rows"]);
+  });
+
+  test("skips an exercise removed from today", () => {
+    // Use case: rows skipped today with a swipe (req 28).
+    const logs = [benchDone, rowsRemoved];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), ["curls"]);
+  });
+
+  test("nothing unfinished when the rest are done or removed", () => {
+    const logs = [benchDone, rowsRemoved, curlsDone];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), []);
+  });
+
+  test("skips an exercise added for today", () => {
+    // Cable flyes added for today: no slot, so no plan (req 29).
+    const flyes = { ...freeformDips, id: "we-flyes", position: 4 };
+    const logs = [benchDone, rowsDone, curlsDone, flyes];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), []);
+  });
+
+  test("skips removed exercises on an off-program day too", () => {
+    const logs = [benchDone, rowsRemoved];
+    assert.deepEqual(unfinishedSlots(offDayWorkout, slots, logs), ["curls"]);
+  });
+
+  test("skips an added exercise with no sets yet", () => {
+    // Cable flyes just added for today, nothing logged on them.
+    const flyes = { ...freeformDips, id: "we-flyes", position: 4, sets: [] };
+    const logs = [benchDone, rowsDone, curlsDone, flyes];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), []);
+  });
+
+  test("ignores a row whose slot isn't in the day's slots", () => {
+    // slots is the plan. A row pointing anywhere else (say, a slot list
+    // loaded before an add to the program day) isn't planned, and mustn't
+    // crash the lookup.
+    const stray = {
+      ...benchDone,
+      id: "we-stray",
+      slot_id: "not-in-slots",
+      position: 4,
+      confirmed_at: null,
+      sets: sets(1),
+    };
+    const logs = [benchDone, rowsDone, curlsDone, stray];
+    assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), []);
+  });
+
   test("doesn't change its inputs", () => {
     const slotsCopy = structuredClone(slots);
     const logs = [benchPartial];
@@ -360,6 +437,17 @@ describe("resumeSlotId", () => {
 
   test("null when every exercise is finished", () => {
     const logs = [benchDone, rowsDone, curlsDone];
+    assert.equal(resumeSlotId(programWorkout, slots, logs), null);
+  });
+
+  test("skips an exercise removed from today", () => {
+    // Use case: bench done, rows swiped away, then the app closed.
+    const logs = [benchDone, rowsRemoved];
+    assert.equal(resumeSlotId(programWorkout, slots, logs), "curls");
+  });
+
+  test("null when the rest are done or removed", () => {
+    const logs = [benchDone, rowsRemoved, curlsDone];
     assert.equal(resumeSlotId(programWorkout, slots, logs), null);
   });
 
@@ -439,6 +527,21 @@ describe("lastLoggedExerciseId", () => {
 
   test("null when nothing is logged", () => {
     assert.equal(lastLoggedExerciseId([]), null);
+  });
+
+  test("null when every row has no sets", () => {
+    // Rows can exist with no sets: added, or removed from today.
+    const logs = [
+      { ...freeformDips, sets: [] },
+      { ...freeformPullups, sets: [] },
+    ];
+    assert.equal(lastLoggedExerciseId(logs), null);
+  });
+
+  test("skips rows with no sets", () => {
+    // Dips logged, then pull-ups added but not started yet.
+    const logs = [freeformDips, { ...freeformPullups, sets: [] }];
+    assert.equal(lastLoggedExerciseId(logs), "we-dips");
   });
 
   test("doesn't change its inputs", () => {
@@ -564,6 +667,7 @@ describe("submitWorkout", () => {
       confirmed_at: at("19:00"),
       next_reps: null,
       next_weight_lb: null,
+      removed_at: null,
       sets: sets(3),
     };
     const result = submitWorkout(
@@ -658,6 +762,7 @@ describe("submitWorkout", () => {
       confirmed_at: null,
       next_reps: null,
       next_weight_lb: null,
+      removed_at: null,
       sets: sets(2),
     };
     const logs = [...allConfirmed, plankDone];
@@ -666,6 +771,18 @@ describe("submitWorkout", () => {
     assert.deepEqual(
       result.track_updates.map((update) => update.id),
       ["track-bench", "track-rows", "track-curls"],
+    );
+  });
+
+  test("removed and added-for-today exercises never block or move tracks", () => {
+    // Rows swiped away, cable flyes added for today and logged (req 28, 29).
+    const flyes = { ...freeformDips, id: "we-flyes", position: 4 };
+    const logs = [benchDone, rowsRemoved, curlsDone, flyes];
+    const result = submitWorkout(programWorkout, program, days, logs, now);
+    assert.equal(result.workout.status, "submitted");
+    assert.deepEqual(
+      result.track_updates.map((update) => update.id),
+      ["track-bench", "track-curls"],
     );
   });
 
