@@ -33,6 +33,8 @@ workout was interrupted or ended early.
   **Finish** (submit, as above), or **Discard** (delete its logs; the next day
   stays where it was, so the same day is suggested again). There's no time
   limit.
+- Amended 2026-11-29: Finish always asks the user to confirm. The unfinished
+  count appears only when planned sets are unlogged (req 15).
 - The user can manually choose to run any day of the active program. Next day
   then becomes the day after the one that was selected.
 - Starting something else while a workout is open (a different day, another

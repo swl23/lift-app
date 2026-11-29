@@ -34,7 +34,21 @@ much of a user's program is "upper" exercises versus "lower" exercises).
 ## TypeScript
 
 Convert the app from plain JavaScript to TypeScript as a learning opportunity
-and to potentially catch bugs earlier.
+and to potentially catch bugs earlier. No set date.
+
+Weighed at the end of Phase 2 (2026-11-29) and kept plain JavaScript (001 still
+holds): Phase 3 already adds React and a build step. Points for later:
+
+- The payoff grows with the database. Row shapes come from the schema, the host
+  may generate types from it (Supabase does), and Postgres numeric values arrive
+  as strings that must become numbers.
+- Row shapes already differ slightly between modules (`workoutExercises` in
+  `confirmScreen`, `workout` and `workoutChanges`), the kind of mismatch types
+  catch.
+- Converting costs more as the code grows. Node 24 runs `.ts` files directly,
+  but type checking needs the `typescript` dependency.
+- A middle step: JSDoc `@typedef` comments with `// @ts-check`, checked by VS
+  Code with no new dependency.
 
 ## Hiding exercises
 

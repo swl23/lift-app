@@ -32,8 +32,10 @@ functions with tests.
 ## Tech
 
 - JavaScript
+- Tests: Node's built-in `node:test`
 - React (planned)
-- Database and hosting: not yet chosen
+- Database: PostgreSQL 15+ (see decision 011); host not yet chosen
+- Hosting: not yet chosen
 
 ## Project notes
 

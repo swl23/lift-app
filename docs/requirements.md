@@ -1,7 +1,7 @@
 # Requirements (v1)
 
-Status: Phase 1, complete. Describes what v1 must do, not how it's built. The
-data model (`data-model.md`) satisfies everything here.
+Status: complete, updated through record 014. Describes what v1 must do, not how
+it's built. The data model (`data-model.md`) satisfies everything here.
 
 Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 
@@ -22,8 +22,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
   program.
 - **Set:** one round of an exercise, logged in a workout. It records whatever
   its exercise's measurement type calls for: reps and an optional weight, a
-  duration, or done or not done. A set in a planned workout belongs to a slot; a
-  set in a freeform workout belongs only to its exercise.
+  duration, or done or not done. A set belongs to an exercise in a workout, and
+  to a slot when it came from the day's plan.
 - **Track:** the progression state a slot points to (see 006).
 - **Workout:** one session of logging. It's either open (in progress) or
   submitted (logged). There are three kinds:
@@ -33,8 +33,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
   - **Freeform:** no day and no plan. The user adds exercises and sets as they
     go.
 
-  Program workouts and off-program days are planned workouts: their sets come
-  from a day's slots.
+  Program workouts and off-program days are planned workouts: they start from a
+  day's slots.
 
 - **Log:** what the user actually did. Logged sets record actual values,
   whatever the target was.
@@ -57,8 +57,9 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 6. Every slot has a set count of at least 1, whatever its measurement type.
 7. Each slot sets its targets in its exercise's unit. Different programs can set
    different targets for the same exercise.
-   - Reps: a rep range or an open target (AMRAP), plus a starting weight, or no
-     weight if the exercise's lowest weight is Bodyweight.
+   - Reps: a rep range, a fixed rep target, or an open target (AMRAP), plus a
+     starting weight, or no weight if the exercise's lowest weight is
+     Bodyweight.
    - Time: a target duration per set, or open-ended (go until failure).
    - Done: no target beyond the set count.
 8. Each slot gets its own track by default. The user can make slots in the same
@@ -83,11 +84,12 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
      uses the same weight and rep target, starting at the bottom of the range.
      Hitting the target on all sets adds 1 rep per set next time. Hitting the
      top of the range on all sets adds the track's weight increment next time
-     and drops back to the bottom of the range. Each track has its own
-     increment, set when the user adds the exercise to a program. It defaults to
-     5 lb.
+     and drops back to the bottom of the range.
    - **None:** the target changes only when the user edits it. Used for AMRAP,
      all timed exercises, and all done exercises in v1.
+
+   Each single or double track has its own weight increment, set when the user
+   adds the exercise to a program. It defaults to 5 lb.
 
 ## Programs
 
@@ -144,8 +146,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
       day's slots and targets.
     - **Freeform:** a blank workout. The user picks an exercise and logs each
       set as actually performed, with no targets or planned sets, and adds sets
-      and exercises freely. The user can also create a new exercise (name and
-      measurement type) mid-workout.
+      and exercises freely. The user can also create a new exercise (as in 1)
+      mid-workout.
 20. Off-program workouts never change any program's next day and never move a
     track.
 21. Off-program workouts follow the same rules as any other workout: they start

@@ -17,18 +17,19 @@ not by program or day ("everything I did on Upper 2 in October").
 - Programs, days, slots and tracks are really deleted. Deleting a program
   deletes its days, slots and tracks with it.
 - Past workouts lose their link to whatever was deleted (the link becomes
-  empty), but keep every exercise and set. Each exercise in a workout stores
-  its exercise directly, so history by exercise is unaffected.
-- Freeform workouts are still the only ones created without a day or slot.
-  After a delete, a program workout can also have an empty day or slot; its
-  kind still says how it was run.
+  empty), but keep every exercise and set. Each exercise in a workout stores its
+  exercise directly, so history by exercise is unaffected.
+- Freeform workouts are still the only ones created without a day or slot. After
+  a delete, a program workout can also have an empty day or slot; its kind still
+  says how it was run.
 - If the deleted day was a program's next day, the app falls back to the
   program's first remaining day.
 - Carry-over (006) falls back to the exercise's most recent logged set when no
   track exists for it, so deleting an old program doesn't lose working weights.
 - A program can't be edited while a workout is open. The user finishes or
   discards it first. Amended 2026-11-21: except adding or deleting an exercise
-  on the day being run, from the workout screen (012).
+  on the day being run, from the workout screen (012). Amended 2026-11-28: only
+  the active program and the open workout's program are blocked (013).
 
 ## Alternatives considered
 

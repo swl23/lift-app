@@ -1,7 +1,7 @@
 # Data model (v1)
 
-Status: Phase 1, complete. Describes the tables that store everything in
-`requirements.md`. The exact definitions are in `schema.sql`, and
+Status: complete, updated through record 014. Describes the tables that store
+everything in `requirements.md`. The exact definitions are in `schema.sql`, and
 `schema-tests.sql` checks them against the use cases below. The interactive
 diagram is the "Lift App Data Model" artifact.
 

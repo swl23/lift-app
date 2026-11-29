@@ -35,13 +35,24 @@ Order:
 4. Confirm-screen rules (req 24–26): done
 5. Workout lifecycle: start, resume, finish, discard, submit: done
 6. Guards and program edits (rest of data-model.md's app list), including adding
-   and removing exercises mid-workout (req 28, 29): done
+   and removing exercises mid-workout (req 28, 29): done, plus 6d below
 7. Checkpoint: review records and requirements, TypeScript question, README
 
 ## Next step
 
-Step 7: checkpoint. Review decision records and requirements for contradictions,
-raise the TypeScript question, update the README.
+Step 6d: `trackErrors` and `trackRow` in `src/core/tracks.js`, checking and
+saving the program editor's track fields (req 1, 7, 9, 29). Tests are written in
+`tracks.test.js`; the code is next. Found in the step 7 review: the confirm
+screen and pre-fill keep the lowest weight, but nothing checked the editor.
+Choices: a brand-new reps track now pre-fills the exercise's lowest weight
+(`newTrackValues` source 4); a double track's rep target field is pre-filled
+with `rep_min` by the screen and isn't limited to the range (009). Then finish
+step 7 by checking off Phase 2 in the README.
+
+Step 7 review done 2026-11-29: requirements 7, 9, 19 and the Set and planned
+workout concepts updated to match 006, 009 and 012; records 007 and 010 got
+one-line amendments; README lists tests and PostgreSQL 15+. TypeScript stays in
+`docs/later.md` with no set date, now with notes from the review.
 
 Step 6c done 2026-11-29: `src/core/tracks.js` (`newTrackValues`, pre-filling a
 new track, record 014, req 8) passes 25 tests. `workout.js` gains `startScreen`
