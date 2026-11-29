@@ -1,6 +1,7 @@
 /*
  * Workout lifecycle: start, resume, finish, discard, submit.
- * Decisions 007, 008, 009, 012; requirements 13, 15–17, 21, 25–28.
+ * Decisions 007, 008, 009, 012, 013, 014; requirements 11, 13, 15–17, 21,
+ * 25–28.
  *
  * Inputs are table rows, column names unchanged:
  *   workout  { kind, status, day_id }
@@ -52,11 +53,34 @@
  *                   submitted_at = now
  *   program_update  { id, next_day_id } when next day moves (program
  *                   workouts only, via getNextDayId), otherwise null
- *   track_updates   program workouts only: one { id, target_reps, weight_lb }
- *                   per confirmed exercise, copied from next_reps and
- *                   next_weight_lb, in workout position order. [] otherwise.
+ *   track_updates   program workouts only: one
+ *                   { id, target_reps, weight_lb, moved_at } per confirmed
+ *                   exercise, copied from next_reps and next_weight_lb, with
+ *                   moved_at = now (014), in workout position order. []
+ *                   otherwise.
  *   Throws when the workout isn't open, or exercisesToConfirm still lists
  *   anything (req 26: the confirm screens come before submitting).
+ *
+ * startScreen(openWorkout, programs) -> screen name
+ *   Where it fits: every time the app opens, and when the main screen is
+ *   shown again (after submitting, discarding, or deleting a program). It
+ *   picks what the main screen leads with.
+ *
+ *   Inputs:
+ *     openWorkout  the user's open workout, or null when none is open
+ *     programs     every program the user has saved, [{ id, is_active }],
+ *                  any order; [] when there are none
+ *
+ *   Output, the first rule that applies:
+ *     "resume_prompt"   a workout is open: Resume, Finish or Discard (req 17)
+ *     "active_program"  a program is active: its next day (req 11, 14)
+ *     "pick_program"    programs are saved but none is active: asks the user
+ *                       to pick one; freeform and off-program workouts still
+ *                       work (req 11, 013)
+ *     "empty"           no programs: create one or start a freeform workout
+ *
+ *   Throws: openWorkout isn't open (pass null instead), or more than one
+ *   program is active.
  *
  * Choices:
  *   - From the first logged set, every slot has a row (see todayList in
@@ -86,6 +110,7 @@ import {
   finishMessage,
   discardMessage,
   submitWorkout,
+  startScreen,
 } from "./workout.js";
 
 // A time on the test day, 2026-11-17 UTC: at("18:05").
@@ -624,6 +649,7 @@ describe("submitWorkout", () => {
       later,
     );
     assert.equal(result.workout.submitted_at, later);
+    assert.equal(result.track_updates[0].moved_at, later);
   });
 
   test("a program workout moves next day", () => {
@@ -649,9 +675,24 @@ describe("submitWorkout", () => {
       now,
     );
     assert.deepEqual(result.track_updates, [
-      { id: "track-bench", target_reps: 9, weight_lb: 135 },
-      { id: "track-rows", target_reps: 8, weight_lb: 115 },
-      { id: "track-curls", target_reps: 12, weight_lb: 25 },
+      {
+        id: "track-bench",
+        target_reps: 9,
+        weight_lb: 135,
+        moved_at: now,
+      },
+      {
+        id: "track-rows",
+        target_reps: 8,
+        weight_lb: 115,
+        moved_at: now,
+      },
+      {
+        id: "track-curls",
+        target_reps: 12,
+        weight_lb: 25,
+        moved_at: now,
+      },
     ]);
   });
 
@@ -678,7 +719,12 @@ describe("submitWorkout", () => {
       now,
     );
     assert.deepEqual(result.track_updates, [
-      { id: "track-dips", target_reps: null, weight_lb: null },
+      {
+        id: "track-dips",
+        target_reps: null,
+        weight_lb: null,
+        moved_at: now,
+      },
     ]);
   });
 
@@ -687,7 +733,12 @@ describe("submitWorkout", () => {
     const logs = [benchPartial, rowsDone];
     const result = submitWorkout(programWorkout, program, days, logs, now);
     assert.deepEqual(result.track_updates, [
-      { id: "track-rows", target_reps: 8, weight_lb: 115 },
+      {
+        id: "track-rows",
+        target_reps: 8,
+        weight_lb: 115,
+        moved_at: now,
+      },
     ]);
   });
 
@@ -745,7 +796,12 @@ describe("submitWorkout", () => {
     const result = submitWorkout(programWorkout, program, days, logs, now);
     assert.equal(result.workout.status, "submitted");
     assert.deepEqual(result.track_updates, [
-      { id: "track-bench", target_reps: 9, weight_lb: 135 },
+      {
+        id: "track-bench",
+        target_reps: 9,
+        weight_lb: 135,
+        moved_at: now,
+      },
     ]);
   });
 
@@ -799,5 +855,70 @@ describe("submitWorkout", () => {
     assert.deepEqual(programWorkout, workoutCopy);
     assert.deepEqual(program, programCopy);
     assert.deepEqual(allConfirmed, logsCopy);
+  });
+});
+
+describe("startScreen", () => {
+  // Upper/Lower is active; Summer Block is saved but not active.
+  const upperLowerActive = { id: "p-upper-lower", is_active: true };
+  const summerInactive = { id: "p-summer", is_active: false };
+
+  // Summer Block marked active too, for the case where two programs are
+  // active. The database refuses this; the app checks anyway.
+  const summerActive = { id: "p-summer", is_active: true };
+
+  // An open program workout, and one that's already been submitted.
+  const openWorkout = { kind: "program", status: "open", day_id: "upper-1" };
+  const submittedWorkout = {
+    kind: "program",
+    status: "submitted",
+    day_id: "upper-1",
+  };
+
+  test("an open workout comes first", () => {
+    // Use case: you left the app mid-workout yesterday and open it again.
+    assert.equal(
+      startScreen(openWorkout, [upperLowerActive, summerInactive]),
+      "resume_prompt",
+    );
+  });
+
+  test("an open workout comes first even with no programs", () => {
+    // Use case: you deleted your last program, then started a freeform
+    // workout and left the app.
+    const freeform = { kind: "freeform", status: "open", day_id: null };
+    assert.equal(startScreen(freeform, []), "resume_prompt");
+  });
+
+  test("with no open workout, the active program", () => {
+    assert.equal(
+      startScreen(null, [summerInactive, upperLowerActive]),
+      "active_program",
+    );
+  });
+
+  test("programs saved but none active asks to pick one", () => {
+    // Use case: you deleted Upper/Lower, the active program. Summer Block is
+    // still saved.
+    assert.equal(startScreen(null, [summerInactive]), "pick_program");
+  });
+
+  test("no programs at all is the empty state", () => {
+    assert.equal(startScreen(null, []), "empty");
+  });
+
+  test("throws when the workout isn't open", () => {
+    assert.throws(() => startScreen(submittedWorkout, [upperLowerActive]));
+  });
+
+  test("throws when two programs are active", () => {
+    assert.throws(() => startScreen(null, [upperLowerActive, summerActive]));
+  });
+
+  test("doesn't change its inputs", () => {
+    const programs = [summerInactive, upperLowerActive];
+    const copies = structuredClone([openWorkout, programs]);
+    startScreen(openWorkout, programs);
+    assert.deepEqual([openWorkout, programs], copies);
   });
 });

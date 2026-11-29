@@ -129,11 +129,29 @@ function submitWorkout(workout, program, days, workoutExercises, now) {
           id: exercise.track_id,
           target_reps: exercise.next_reps,
           weight_lb: exercise.next_weight_lb,
+          moved_at: now,
         }),
       );
   }
 
   return result;
+}
+
+function startScreen(openWorkout, programs) {
+  if (openWorkout !== null) {
+    if (openWorkout.status !== "open") {
+      throw new Error("Workout isn't open; pass null instead.");
+    }
+    return "resume_prompt";
+  }
+  const activeCount = programs.filter((program) => program.is_active).length;
+  if (activeCount > 1) {
+    throw new Error("More than one program is active.");
+  }
+  if (activeCount === 1) {
+    return "active_program";
+  }
+  return programs.length > 0 ? "pick_program" : "empty";
 }
 
 export {
@@ -144,4 +162,5 @@ export {
   finishMessage,
   discardMessage,
   submitWorkout,
+  startScreen,
 };
