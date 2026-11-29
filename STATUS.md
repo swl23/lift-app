@@ -12,9 +12,8 @@ Phase 2: Core logic (plain JS functions with tests). Started 2026-11-15.
 
 Phase 1 is done: requirements (`docs/requirements.md`) and data model
 (`docs/data-model.md`, `docs/schema.sql`) agree, and `docs/schema-tests.sql`
-passes 52 use-case checks on PostgreSQL 16 (48 at Phase 1, plus 4 for
-mid-workout changes added 2026-11-21; 2 more for `moved_at` added 2026-11-29,
-not yet run).
+passes 54 use-case checks on PostgreSQL 16 (48 at Phase 1, plus 4 for
+mid-workout changes added 2026-11-21 and 2 for `moved_at` added 2026-11-29).
 
 Decided at kickoff:
 
@@ -42,8 +41,7 @@ Order:
 ## Next step
 
 Step 7: checkpoint. Review decision records and requirements for contradictions,
-raise the TypeScript question, update the README. Run `docs/schema-tests.sql`
-first: the two `moved_at` checks haven't run yet.
+raise the TypeScript question, update the README.
 
 Step 6c done 2026-11-29: `src/core/tracks.js` (`newTrackValues`, pre-filling a
 new track, record 014, req 8) passes 25 tests. `workout.js` gains `startScreen`
