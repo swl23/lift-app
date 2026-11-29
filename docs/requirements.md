@@ -3,7 +3,7 @@
 Status: Phase 1, complete. Describes what v1 must do, not how it's built. The
 data model (`data-model.md`) satisfies everything here.
 
-Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
+Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 
 ## Concepts
 
@@ -62,14 +62,19 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
    - Time: a target duration per set, or open-ended (go until failure).
    - Done: no target beyond the set count.
 8. Each slot gets its own track by default. The user can make slots in the same
-   program share one track (see 006). When a new track is created for an
-   exercise that's already on another track, the new one is pre-filled from the
-   track most recently moved by a submitted workout: its target, rep range and
-   increment. If no track exists for the exercise (it's new, or its programs
-   were deleted) but it has logged sets, the new track is pre-filled with the
-   weight and reps of its most recent set in a submitted workout. An exercise
-   with neither starts with empty values. Either way the increment defaults to 5
-   lb, and the user can change everything before saving the program.
+   program share one track (see 006). A new track is pre-filled from the first
+   of these that exists (014):
+   - The track most recently moved by a submitted workout: its rule, targets,
+     rep range and increment.
+   - The exercise's heaviest set in its most recent submitted workout (longest,
+     for time). A reps track starts on single progression, targeting that set's
+     reps.
+   - The most recently created track that's never been moved.
+   - Nothing: empty values.
+
+   The increment defaults to 5 lb, and the user can change everything before
+   saving the program.
+
 9. Each track has a progression rule. v1 has three:
    - **Single progression:** reps exercises with a fixed rep target and no
      range. Hitting the target on all sets adds the track's weight increment
@@ -92,8 +97,9 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013.
     program, day or slot (010).
 11. At most one program is the user's active program. The app opens to it. The
     user can change which program is active at any time. Deleting the active
-    program leaves none active: the app asks the user to pick one, or, if no
-    programs are left, offers to create one or start a freeform workout (013).
+    program leaves none active: the main screen asks the user to pick one, and
+    freeform and off-program workouts still work. If no programs are left, it
+    offers to create one or start a freeform workout (013).
 12. Each program remembers which of its days is next. Switching away and back
     picks up where it left off.
 

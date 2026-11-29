@@ -139,6 +139,11 @@ select must_fail(format($$insert into tracks (user_id, program_id,
 select must_fail(format($$insert into tracks (user_id, program_id,
   exercise_id, measurement_type, rule) values (%L, %L, %L, 'reps',
   'none')$$, :me, :ul, :fpress), 'track using another user''s exercise');
+select must_equal((select (moved_at is null)::text from tracks
+  where id = :tpress), 'true', 'new track starts never moved (014)');
+select must_fail(format($$update tracks set moved_at = created_at
+  - interval '1 day' where id = %L$$, :tsum),
+  'track moved before it was created');
 
 insert into slots (id, user_id, program_id, day_id, track_id, exercise_id,
                    position, set_count) values

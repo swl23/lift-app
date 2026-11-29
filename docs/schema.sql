@@ -74,6 +74,8 @@ create table tracks (
   weight_lb        numeric(6, 2) check (weight_lb > 0), -- empty = bodyweight
   target_seconds   integer check (target_seconds > 0), -- empty = open-ended
   increment_lb     numeric(6, 2) not null default 5 check (increment_lb > 0),
+  created_at       timestamptz not null default now(),
+  moved_at         timestamptz, -- empty = never moved by a submitted workout
   unique (id, program_id, exercise_id),
   foreign key (program_id, user_id)
     references programs (id, user_id) on delete cascade,
@@ -83,6 +85,7 @@ create table tracks (
     references exercises (id, measurement_type) on update cascade
     deferrable initially deferred,
   check (rep_max >= rep_min),
+  check (moved_at >= created_at),
   check (rule = 'none' or target_reps is not null),
   check (rule <> 'double' or (rep_min is not null and rep_max is not null)),
   check (rule <> 'single' or (rep_min is null and rep_max is null)),

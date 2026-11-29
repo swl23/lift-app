@@ -5,7 +5,7 @@ Status: Phase 1, complete. Describes the tables that store everything in
 `schema-tests.sql` checks them against the use cases below. The interactive
 diagram is the "Lift App Data Model" artifact.
 
-Related records: 005, 006, 008, 009, 010, 011, 012, 013.
+Related records: 005, 006, 008, 009, 010, 011, 012, 013, 014.
 
 ## The big idea
 
@@ -79,6 +79,8 @@ The current target for one progression, and the rule that moves it (006).
 | `weight_lb`          | Reps tracks only. Empty = bodyweight                      |
 | `target_seconds`     | Timed tracks only. Empty = open-ended                     |
 | `increment_lb`       | Single and double progression step, default 5             |
+| `created_at`         |                                                           |
+| `moved_at`           | Last moved by a submitted workout. Empty = never (014)    |
 
 The type copy lets the database check each column against the type: a timed
 track must have empty reps and weight, so an empty `weight_lb` always means
@@ -192,7 +194,9 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - Placing an added exercise after the most recently logged one (req 29).
 - Leaving no program active when the active one is deleted (req 11, 013).
 - Copying confirmed targets to tracks only on submit, and only for `program`
-  workouts (req 25, 27).
+  workouts (req 25, 27), filling `moved_at` on each track moved (014).
+- Pre-filling a new track from the exercise's tracks and logged sets (req 8,
+  014).
 - Keeping targets at or above their exercise's lowest weight, and allowing a
   bodyweight target only when the lowest weight is Bodyweight (req 1, 24).
   Logged sets aren't limited (009).
