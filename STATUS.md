@@ -46,9 +46,9 @@ Order:
 
 ## Next step
 
-Step 7: check off Phase 2 in the README. Then Phase 3 kickoff (React screens):
-decide the split of work, tooling (build step, test runner, whether feature
-folders replace `src/core/` colocation), and the screen order.
+Phase 3 kickoff (React screens): decide the split of work, tooling (build step,
+test runner, whether feature folders replace `src/core/` colocation), and the
+screen order.
 
 Step 6d done 2026-12-05: `trackErrors` and `trackRow` in `src/core/tracks.js`
 check and save the program editor's track fields (req 1, 7, 9, 29). A brand-new
