@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-29
+Last updated: 2026-12-05
 
 A short snapshot of where the project stands, so a new chat can pick up without
 rereading the whole repo. Claude updates this file as part of any commit that
@@ -40,14 +40,15 @@ Order:
 
 ## Next step
 
-Step 6d: `trackErrors` and `trackRow` in `src/core/tracks.js`, checking and
-saving the program editor's track fields (req 1, 7, 9, 29). Tests are written in
-`tracks.test.js`; the code is next. Found in the step 7 review: the confirm
-screen and pre-fill keep the lowest weight, but nothing checked the editor.
-Choices: a brand-new reps track now pre-fills the exercise's lowest weight
-(`newTrackValues` source 4); a double track's rep target field is pre-filled
-with `rep_min` by the screen and isn't limited to the range (009). Then finish
-step 7 by checking off Phase 2 in the README.
+Step 7: check off Phase 2 in the README. Then Phase 3 kickoff (React screens):
+decide the split of work, tooling (build step, test runner, whether feature
+folders replace `src/core/` colocation), and the screen order.
+
+Step 6d done 2026-12-05: `trackErrors` and `trackRow` in `src/core/tracks.js`
+check and save the program editor's track fields (req 1, 7, 9, 29). A brand-new
+reps track now pre-fills the exercise's lowest weight (`newTrackValues` source
+4); a double track's rep target isn't limited to its range (009). 350 tests in
+all.
 
 Step 7 review done 2026-11-29: requirements 7, 9, 19 and the Set and planned
 workout concepts updated to match 006, 009 and 012; records 007 and 010 got
