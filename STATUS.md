@@ -8,6 +8,11 @@ changes status.
 
 ## Phase
 
+Phase 3: React screens. Not started; kickoff discussion is next.
+
+Phase 2 is done (2026-12-05): core logic in `src/core/`, 350 tests. Its kickoff
+notes and step list are kept below for reference.
+
 Phase 2: Core logic (plain JS functions with tests). Started 2026-11-15.
 
 Phase 1 is done: requirements (`docs/requirements.md`) and data model
@@ -36,7 +41,8 @@ Order:
 5. Workout lifecycle: start, resume, finish, discard, submit: done
 6. Guards and program edits (rest of data-model.md's app list), including adding
    and removing exercises mid-workout (req 28, 29): done, plus 6d below
-7. Checkpoint: review records and requirements, TypeScript question, README
+7. Checkpoint: review records and requirements, TypeScript question, README:
+   done
 
 ## Next step
 

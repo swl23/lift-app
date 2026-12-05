@@ -18,12 +18,11 @@ system design, React, and building a real multi-user app end to end.
 
 ## Status
 
-Requirements and data model are done. Next up: core logic as plain JavaScript
-functions with tests.
+Requirements, data model and core logic are done. Next up: React screens.
 
 - [x] Phase 0: Repo setup
 - [x] Phase 1: Requirements and data model
-- [ ] Phase 2: Core logic (plain JS functions with tests)
+- [x] Phase 2: Core logic (plain JS functions with tests)
 - [ ] Phase 3: React screens
 - [ ] Phase 4: Database, accounts, backend
 - [ ] Phase 5: Deploy as an installable web app (PWA)
