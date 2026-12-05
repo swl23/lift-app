@@ -1,6 +1,6 @@
 /*
- * Tracks: pre-filling a new track in the program editor.
- * Decisions 006, 009, 014; requirements 1, 8, 9.
+ * Tracks: pre-filling and checking a track in the program editor.
+ * Decisions 006, 009, 014; requirements 1, 7, 8, 9, 29.
  *
  * SHAPES (table rows, column names unchanged)
  *   exercise       { id, measurement_type, lowest_weight_lb }
@@ -52,12 +52,84 @@
  *        in 1.
  *     4. Nothing: everything null, increment_lb 5. rule is null for reps
  *        (the user picks one), "none" for time and done (their only rule).
- *   Then, for a reps exercise filled from sources 1-3:
- *     weight_lb  raised to lowest_weight_lb when it's below it, or
- *                bodyweight (null) on an exercise that isn't Bodyweight.
- *                Source 4's empty weight stays empty.
+ *   Then, for a reps exercise from any source:
+ *     weight_lb  set to lowest_weight_lb when it's below it, or empty
+ *                (bodyweight) on an exercise whose lowest weight is a
+ *                number. So a brand-new barbell lift starts at the bar,
+ *                shown in the field for the user to change.
  *
  *   Throws: a track belongs to a different exercise.
+ *
+ * ---------------------------------------------------------------------------
+ *
+ * trackErrors(exercise, draft) -> [string]
+ *
+ *   Where it fits: the program editor's track fields, for a new track or an
+ *   existing one, and the "Add to program day" form mid-workout, which is
+ *   the same form (req 29). Save stays disabled, and each error is shown on
+ *   its field, until this returns [] for every track being saved.
+ *
+ *   Inputs:
+ *     exercise  the track's exercise
+ *     draft     what the track fields hold, in newTrackValues' shape:
+ *               { rule, rep_min, rep_max, target_reps, weight_lb,
+ *                 target_seconds, increment_lb }
+ *               Each is a number, or null when empty (weight_lb null =
+ *               Bodyweight, target_reps null = AMRAP, target_seconds null =
+ *               open-ended). A typed entry that isn't a number is NaN.
+ *               rule: "single" | "double" | "none" | null (not picked)
+ *
+ *   Fields each rule uses. The form hides the rest, and this ignores them:
+ *     reps, rule null:  weight_lb
+ *     reps, "single":   target_reps, weight_lb, increment_lb
+ *     reps, "double":   rep_min, rep_max, target_reps, weight_lb,
+ *                       increment_lb
+ *     reps, "none":     target_reps, weight_lb
+ *     time:             target_seconds
+ *     done:             nothing
+ *
+ *   Output: the problems, in this order, or [] when it can be saved. Each
+ *   field gives at most one.
+ *     "rule_missing"            a reps exercise with rule null
+ *     "rep_range_missing"       double, rep_min or rep_max empty
+ *     "rep_range_invalid"       double, rep_min or rep_max isn't a whole
+ *                               number from 1 to 200 (NaN included)
+ *     "rep_range_backwards"     double, rep_max below rep_min
+ *     "target_reps_missing"     single or double, target_reps empty
+ *     "target_reps_invalid"     target_reps filled but not a whole number
+ *                               from 1 to 200
+ *     "weight_missing"          weight_lb empty (Bodyweight) on an
+ *                               exercise whose lowest weight is a number
+ *     "weight_invalid"          weight_lb is NaN, 0 or less, 10,000 or
+ *                               more, or has more than 2 decimal places
+ *     "weight_below_lowest"     weight_lb below the exercise's lowest
+ *                               weight
+ *     "increment_invalid"       single or double, increment_lb empty, NaN,
+ *                               0 or less, 10,000 or more, or more than 2
+ *                               decimal places
+ *     "target_seconds_invalid"  time, target_seconds filled but not a
+ *                               whole number of 1 or more
+ *
+ *   Throws: an unknown rule, or a rule other than "none" on a time or done
+ *   exercise. The form only offers valid rules, so either is a bug.
+ *
+ * ---------------------------------------------------------------------------
+ *
+ * trackRow(exercise, draft)
+ *   -> { rule, rep_min, rep_max, target_reps, weight_lb, target_seconds,
+ *        increment_lb }
+ *
+ *   Where it fits: Save in the program editor. Turns a draft into the
+ *   tracks columns to insert or update (the editor adds ids, program_id
+ *   and measurement_type).
+ *
+ *   Input: an exercise, and a draft with no errors.
+ *
+ *   Output: the fields the rule uses (see trackErrors), as given. Every
+ *   field it doesn't use is null, except increment_lb, which is 5 (the
+ *   database requires one, and 5 is the default). rule is as given.
+ *
+ *   Throws: trackErrors(exercise, draft) isn't empty.
  *
  * ---------------------------------------------------------------------------
  *
@@ -72,11 +144,23 @@
  *     set the bar to 45 lb later), so the floor applies to every source.
  *   - Sets from off-program and freeform workouts count: they're still
  *     what you lifted.
+ *   - A double track's rep target isn't limited to its range. The confirm
+ *     screen can save one outside it (009, req 24), so an existing track
+ *     may already hold one, and the editor must open it without errors.
+ *   - When the user picks double and fills in the range, the screen puts
+ *     rep_min in an empty rep target field, and the user can change it.
+ *     That's the screen's job; nothing here fills it.
+ *   - The lowest weight applies to existing tracks too. A track left below
+ *     a floor that was raised later shows "weight_below_lowest" the next
+ *     time it's edited (009: the floor applies to the next change).
+ *   - Rep range ends use the confirm screen's 1–200 limit (req 24).
+ *   - The slot's set count isn't part of the track. The database already
+ *     refuses a set count below 1.
  */
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { newTrackValues } from "./tracks.js";
+import { newTrackValues, trackErrors, trackRow } from "./tracks.js";
 
 // EXERCISES
 
@@ -474,10 +558,22 @@ describe("newTrackValues", () => {
   });
 
   describe("from nothing", () => {
-    test("a reps exercise starts empty, with no rule picked", () => {
+    test("a barbell lift starts at its lowest weight, with no rule", () => {
       // Use case: you just created bench and are adding it to a program.
-      // The weight stays empty, not the 45 lb bar: there's nothing to copy.
+      // There's nothing to copy, so the weight starts at the 45 lb bar.
       assert.deepEqual(newTrackValues(bench, [], []), {
+        rule: null,
+        rep_min: null,
+        rep_max: null,
+        target_reps: null,
+        weight_lb: 45,
+        target_seconds: null,
+        increment_lb: 5,
+      });
+    });
+
+    test("a bodyweight lift starts at bodyweight, with no rule", () => {
+      assert.deepEqual(newTrackValues(pullUp, [], []), {
         rule: null,
         rep_min: null,
         rep_max: null,
@@ -536,5 +632,415 @@ describe("newTrackValues", () => {
     const copies = structuredClone([bench, tracks, past]);
     newTrackValues(bench, tracks, past);
     assert.deepEqual([bench, tracks, past], copies);
+  });
+});
+
+// TRACK DRAFTS
+//
+// What the program editor's track fields hold when the user taps Save. Each
+// one is valid; tests change one field at a time.
+
+// Bench on double progression: 6–8 reps at 185, starting at the bottom.
+const benchDoubleDraft = {
+  rule: "double",
+  rep_min: 6,
+  rep_max: 8,
+  target_reps: 6,
+  weight_lb: 185,
+  target_seconds: null,
+  increment_lb: 5,
+};
+
+// Bench on single progression: 5 reps at 205, adding 10 lb.
+const benchSingleDraft = {
+  rule: "single",
+  rep_min: null,
+  rep_max: null,
+  target_reps: 5,
+  weight_lb: 205,
+  target_seconds: null,
+  increment_lb: 10,
+};
+
+// Pull-ups as many reps as possible at bodyweight, never moving.
+const pullUpAmrapDraft = {
+  rule: "none",
+  rep_min: null,
+  rep_max: null,
+  target_reps: null,
+  weight_lb: null,
+  target_seconds: null,
+  increment_lb: 5,
+};
+
+// A 90-second plank.
+const plankDraft = {
+  rule: "none",
+  rep_min: null,
+  rep_max: null,
+  target_reps: null,
+  weight_lb: null,
+  target_seconds: 90,
+  increment_lb: 5,
+};
+
+// Stretching: nothing to set beyond the slot's set count.
+const stretchingDraft = {
+  rule: "none",
+  rep_min: null,
+  rep_max: null,
+  target_reps: null,
+  weight_lb: null,
+  target_seconds: null,
+  increment_lb: 5,
+};
+
+describe("trackErrors", () => {
+  describe("valid drafts", () => {
+    test("a double track", () => {
+      assert.deepEqual(trackErrors(bench, benchDoubleDraft), []);
+    });
+
+    test("a single track", () => {
+      assert.deepEqual(trackErrors(bench, benchSingleDraft), []);
+    });
+
+    test("an AMRAP bodyweight track", () => {
+      assert.deepEqual(trackErrors(pullUp, pullUpAmrapDraft), []);
+    });
+
+    test("a fixed target that never moves", () => {
+      // Use case: pull-ups, 3 sets of 10 at bodyweight, always.
+      const draft = { ...pullUpAmrapDraft, target_reps: 10 };
+      assert.deepEqual(trackErrors(pullUp, draft), []);
+    });
+
+    test("added weight on a bodyweight lift", () => {
+      const draft = { ...pullUpAmrapDraft, weight_lb: 25 };
+      assert.deepEqual(trackErrors(pullUp, draft), []);
+    });
+
+    test("a weight exactly at the lowest weight", () => {
+      const draft = { ...benchSingleDraft, weight_lb: 45 };
+      assert.deepEqual(trackErrors(bench, draft), []);
+    });
+
+    test("odd weights up to 2 decimal places", () => {
+      // Use case: small plates on a machine.
+      const draft = {
+        ...benchSingleDraft,
+        weight_lb: 46.25,
+        increment_lb: 1.25,
+      };
+      assert.deepEqual(trackErrors(bench, draft), []);
+    });
+
+    test("a double target outside its range", () => {
+      // Use case: you confirmed 9 reps on a 6–8 track (009 allows it), and
+      // now you open the track in the editor.
+      const above = { ...benchDoubleDraft, target_reps: 9 };
+      const below = { ...benchDoubleDraft, target_reps: 4 };
+      assert.deepEqual(trackErrors(bench, above), []);
+      assert.deepEqual(trackErrors(bench, below), []);
+    });
+
+    test("a range of one rep count", () => {
+      const draft = {
+        ...benchDoubleDraft,
+        rep_min: 8,
+        rep_max: 8,
+        target_reps: 8,
+      };
+      assert.deepEqual(trackErrors(bench, draft), []);
+    });
+
+    test("a timed track, and an open-ended one", () => {
+      const openEnded = { ...plankDraft, target_seconds: null };
+      assert.deepEqual(trackErrors(plank, plankDraft), []);
+      assert.deepEqual(trackErrors(plank, openEnded), []);
+    });
+
+    test("a done track", () => {
+      assert.deepEqual(trackErrors(stretching, stretchingDraft), []);
+    });
+  });
+
+  describe("fields the rule doesn't use are ignored", () => {
+    test("a single track still holding a range", () => {
+      // Use case: you typed 6–8 for double, then switched to single.
+      const draft = { ...benchSingleDraft, rep_min: 8, rep_max: 6 };
+      assert.deepEqual(trackErrors(bench, draft), []);
+    });
+
+    test("a none track with a bad increment", () => {
+      const draft = { ...pullUpAmrapDraft, increment_lb: NaN };
+      assert.deepEqual(trackErrors(pullUp, draft), []);
+    });
+
+    test("a timed track with reps and weight", () => {
+      const draft = { ...plankDraft, target_reps: 0, weight_lb: NaN };
+      assert.deepEqual(trackErrors(plank, draft), []);
+    });
+
+    test("a done track with seconds", () => {
+      const draft = { ...stretchingDraft, target_seconds: 0 };
+      assert.deepEqual(trackErrors(stretching, draft), []);
+    });
+  });
+
+  describe("rule", () => {
+    test("a reps track needs a rule", () => {
+      // Use case: a brand-new bench track (nothing to pre-fill from).
+      const draft = { ...benchSingleDraft, rule: null, weight_lb: 45 };
+      assert.deepEqual(trackErrors(bench, draft), ["rule_missing"]);
+    });
+
+    test("with no rule, only the weight is also checked", () => {
+      const draft = {
+        rule: null,
+        rep_min: 0,
+        rep_max: null,
+        target_reps: 0,
+        weight_lb: 30,
+        target_seconds: null,
+        increment_lb: 0,
+      };
+      assert.deepEqual(trackErrors(bench, draft), [
+        "rule_missing",
+        "weight_below_lowest",
+      ]);
+    });
+  });
+
+  describe("rep range (double)", () => {
+    test("both ends are needed", () => {
+      const noMax = { ...benchDoubleDraft, rep_max: null };
+      const noMin = { ...benchDoubleDraft, rep_min: null };
+      assert.deepEqual(trackErrors(bench, noMax), ["rep_range_missing"]);
+      assert.deepEqual(trackErrors(bench, noMin), ["rep_range_missing"]);
+    });
+
+    test("ends are whole numbers from 1 to 200", () => {
+      for (const rep_min of [0, 6.5, NaN]) {
+        const draft = { ...benchDoubleDraft, rep_min };
+        assert.deepEqual(trackErrors(bench, draft), ["rep_range_invalid"]);
+      }
+      for (const rep_max of [201, 7.5, NaN]) {
+        const draft = { ...benchDoubleDraft, rep_max };
+        assert.deepEqual(trackErrors(bench, draft), ["rep_range_invalid"]);
+      }
+    });
+
+    test("the top can't be below the bottom", () => {
+      const draft = { ...benchDoubleDraft, rep_min: 8, rep_max: 6 };
+      assert.deepEqual(trackErrors(bench, draft), ["rep_range_backwards"]);
+    });
+  });
+
+  describe("rep target", () => {
+    test("single and double need one", () => {
+      const single = { ...benchSingleDraft, target_reps: null };
+      const double = { ...benchDoubleDraft, target_reps: null };
+      assert.deepEqual(trackErrors(bench, single), ["target_reps_missing"]);
+      assert.deepEqual(trackErrors(bench, double), ["target_reps_missing"]);
+    });
+
+    test("is a whole number from 1 to 200", () => {
+      for (const target_reps of [0, 201, 5.5, NaN]) {
+        const draft = { ...benchSingleDraft, target_reps };
+        assert.deepEqual(trackErrors(bench, draft), ["target_reps_invalid"]);
+      }
+    });
+
+    test("is checked on a none track when filled", () => {
+      const draft = { ...pullUpAmrapDraft, target_reps: 0 };
+      assert.deepEqual(trackErrors(pullUp, draft), ["target_reps_invalid"]);
+    });
+  });
+
+  describe("weight", () => {
+    test("a barbell lift can't be Bodyweight", () => {
+      // Use case: you cleared the weight field on bench.
+      const draft = { ...benchSingleDraft, weight_lb: null };
+      assert.deepEqual(trackErrors(bench, draft), ["weight_missing"]);
+    });
+
+    test("can't go below the lowest weight", () => {
+      // Use case: you typed 40 on a lift whose lowest weight is the 45 lb
+      // bar.
+      const draft = { ...benchSingleDraft, weight_lb: 40 };
+      assert.deepEqual(trackErrors(bench, draft), ["weight_below_lowest"]);
+    });
+
+    test("is above 0, under 10,000 and at most 2 decimal places", () => {
+      for (const weight_lb of [0, -5, 10000, 42.555, NaN]) {
+        const draft = { ...pullUpAmrapDraft, weight_lb };
+        assert.deepEqual(trackErrors(pullUp, draft), ["weight_invalid"]);
+      }
+    });
+
+    test("an invalid weight isn't also below the lowest weight", () => {
+      const draft = { ...benchSingleDraft, weight_lb: -5 };
+      assert.deepEqual(trackErrors(bench, draft), ["weight_invalid"]);
+    });
+  });
+
+  describe("increment", () => {
+    test("single and double need a valid one", () => {
+      for (const increment_lb of [null, 0, -5, 10000, 2.555, NaN]) {
+        const single = { ...benchSingleDraft, increment_lb };
+        const double = { ...benchDoubleDraft, increment_lb };
+        assert.deepEqual(trackErrors(bench, single), ["increment_invalid"]);
+        assert.deepEqual(trackErrors(bench, double), ["increment_invalid"]);
+      }
+    });
+  });
+
+  describe("target seconds", () => {
+    test("is a whole number of 1 or more when filled", () => {
+      for (const target_seconds of [0, -30, 45.5, NaN]) {
+        const draft = { ...plankDraft, target_seconds };
+        assert.deepEqual(trackErrors(plank, draft), ["target_seconds_invalid"]);
+      }
+    });
+  });
+
+  test("lists several problems in field order", () => {
+    // Use case: you picked double on bench and cleared everything else.
+    const draft = {
+      rule: "double",
+      rep_min: 6,
+      rep_max: null,
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: null,
+      increment_lb: 0,
+    };
+    assert.deepEqual(trackErrors(bench, draft), [
+      "rep_range_missing",
+      "target_reps_missing",
+      "weight_missing",
+      "increment_invalid",
+    ]);
+  });
+
+  describe("throws", () => {
+    test("for an unknown rule", () => {
+      const draft = { ...benchSingleDraft, rule: "triple" };
+      assert.throws(() => trackErrors(bench, draft));
+    });
+
+    test("for a rule other than none on a time exercise", () => {
+      const draft = { ...plankDraft, rule: "double" };
+      assert.throws(() => trackErrors(plank, draft));
+    });
+
+    test("for a rule other than none on a done exercise", () => {
+      const draft = { ...stretchingDraft, rule: "single" };
+      assert.throws(() => trackErrors(stretching, draft));
+    });
+
+    test("for a missing rule on a time exercise", () => {
+      const draft = { ...plankDraft, rule: null };
+      assert.throws(() => trackErrors(plank, draft));
+    });
+  });
+
+  test("doesn't change its inputs", () => {
+    const draft = { ...benchDoubleDraft, rep_max: null, weight_lb: 30 };
+    const copies = structuredClone([bench, draft]);
+    trackErrors(bench, draft);
+    assert.deepEqual([bench, draft], copies);
+  });
+});
+
+describe("trackRow", () => {
+  test("a double track is saved as given", () => {
+    assert.deepEqual(trackRow(bench, benchDoubleDraft), {
+      rule: "double",
+      rep_min: 6,
+      rep_max: 8,
+      target_reps: 6,
+      weight_lb: 185,
+      target_seconds: null,
+      increment_lb: 5,
+    });
+  });
+
+  test("a single track drops a leftover range", () => {
+    const draft = { ...benchSingleDraft, rep_min: 6, rep_max: 8 };
+    assert.deepEqual(trackRow(bench, draft), {
+      rule: "single",
+      rep_min: null,
+      rep_max: null,
+      target_reps: 5,
+      weight_lb: 205,
+      target_seconds: null,
+      increment_lb: 10,
+    });
+  });
+
+  test("a none track drops its range and resets the increment", () => {
+    const draft = {
+      rule: "none",
+      rep_min: 6,
+      rep_max: 8,
+      target_reps: 10,
+      weight_lb: 25,
+      target_seconds: null,
+      increment_lb: 10,
+    };
+    assert.deepEqual(trackRow(pullUp, draft), {
+      rule: "none",
+      rep_min: null,
+      rep_max: null,
+      target_reps: 10,
+      weight_lb: 25,
+      target_seconds: null,
+      increment_lb: 5,
+    });
+  });
+
+  test("a timed track keeps only its seconds", () => {
+    const draft = {
+      ...plankDraft,
+      target_reps: 10,
+      weight_lb: 25,
+      increment_lb: 10,
+    };
+    assert.deepEqual(trackRow(plank, draft), {
+      rule: "none",
+      rep_min: null,
+      rep_max: null,
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: 90,
+      increment_lb: 5,
+    });
+  });
+
+  test("a done track keeps nothing", () => {
+    const draft = { ...stretchingDraft, target_seconds: 60, increment_lb: 10 };
+    assert.deepEqual(trackRow(stretching, draft), {
+      rule: "none",
+      rep_min: null,
+      rep_max: null,
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: null,
+      increment_lb: 5,
+    });
+  });
+
+  test("throws for a draft with errors", () => {
+    const draft = { ...benchSingleDraft, weight_lb: 40 };
+    assert.throws(() => trackRow(bench, draft));
+  });
+
+  test("doesn't change its inputs", () => {
+    const draft = { ...benchSingleDraft, rep_min: 6, rep_max: 8 };
+    const copies = structuredClone([bench, draft]);
+    trackRow(bench, draft);
+    assert.deepEqual([bench, draft], copies);
   });
 });
