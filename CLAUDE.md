@@ -11,9 +11,12 @@ phase: the first unchecked item under "Status" in @README.md.
   checkpoint before the next phase.
 - Ask questions before starting a new phase. Use cases are a good way to resolve
   questions.
-- Explain trade-offs before code. I write core logic and React myself; you can
-  write config/boilerplate directly. Exception: you write complex pieces like
-  auth and deployment, and explain them line by line.
+- Explain trade-offs before code. Through Phase 2 I wrote core logic myself.
+  From Phase 3: you write setup, the data store, tests, a full component brief
+  per screen, and all Tailwind styling (junior-readable, clarity over concise);
+  I write each screen's components, state and handlers from your brief. After
+  styling a screen, walk me through it at a 101 level. You still write complex
+  pieces like auth and deployment, and explain them line by line.
 - Free tiers by default. Before suggesting any paid service, give me a short
   written pros/cons case.
 - Show proposed edits before making them. Don't commit or push unless I ask.

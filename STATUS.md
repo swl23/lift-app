@@ -46,9 +46,16 @@ Order:
 
 ## Next step
 
-Phase 3 kickoff (React screens): decide the split of work, tooling (build step,
-test runner, whether feature folders replace `src/core/` colocation), and the
-screen order.
+Phase 3 style vision, in its own chat: turn my vision into a design direction
+(colors, type, spacing, touch targets, light/dark, shared component looks) and
+record it in `docs/style.md`. Then setup (Claude): Vite, React, Vitest, Testing
+Library, Tailwind, the fake store and shared components. Then the first screen:
+exercise list and editor.
+
+Phase 3 kickoff done 2026-12-05: record 015 sets the stack (Vite, React, Vitest,
+Tailwind, `useState` navigation, async fake store with a simulated delay) and
+the split of work (Claude: setup, store, tests, component briefs, styling; me:
+screen components, state, handlers). CLAUDE.md updated to match.
 
 Step 6d done 2026-12-05: `trackErrors` and `trackRow` in `src/core/tracks.js`
 check and save the program editor's track fields (req 1, 7, 9, 29). A brand-new
@@ -86,12 +93,13 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 - `docs/schema.sql`, `docs/schema-tests.sql`: exact Postgres schema and its
   use-case tests. Needs PostgreSQL 15+. Local install: Homebrew `postgresql@16`,
   keg-only, so binaries are in `/opt/homebrew/opt/postgresql@16/bin`.
-- `docs/decisions/`: records 001–014. Latest: 014, new tracks pre-fill from a
-  moved track, then logged sets, then an unmoved track. 013, the active program
-  is optional (deleting it leaves none active; req 11 and 18 updated). 012,
-  program days are editable defaults (add and remove exercises mid-workout); 010
-  amended to match. 006 amended 2026-11-17 to add single progression; 009
-  amended 2026-11-17 to add typed values and lowest weight.
+- `docs/decisions/`: records 001–015. Latest: 015, the Phase 3 stack and who
+  writes what. 014, new tracks pre-fill from a moved track, then logged sets,
+  then an unmoved track. 013, the active program is optional (deleting it leaves
+  none active; req 11 and 18 updated). 012, program days are editable defaults
+  (add and remove exercises mid-workout); 010 amended to match. 006 amended
+  2026-11-17 to add single progression; 009 amended 2026-11-17 to add typed
+  values and lowest weight.
 - `docs/later.md`: deferred features (offline sync, tags, timed progression,
   progress charts, TypeScript, hiding exercises).
 - `examples/current-program.md`: my 4-day split, used as example data only.
@@ -99,4 +107,5 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 
 ## Open items
 
-- None blocking.
+- Screen folders: proposed `src/screens/<ScreenName>/` (component, test
+  together), keeping `src/core/` as is. Confirm at setup.
