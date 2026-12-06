@@ -33,9 +33,10 @@ phase: the first unchecked item under "Status" in @README.md.
 - Plain JavaScript (see docs/decisions/001). At the end of Phase 2, raise
   whether TypeScript is worth adopting. Prettier, 80 columns. Never mention
   Prettier or what you did to fit its formatting; just follow it silently.
-- Tests: `node:test` via `npm test`. Specs live as a comment at the top of each
-  test file. Code is colocated by module (`nextDay.js` + `nextDay.test.js`); a
-  module moves into its own folder only if it outgrows two files.
+- Tests: Vitest via `npm test` (`npm run test:watch` while working). Specs live
+  as a comment at the top of each test file. Code is colocated by module
+  (`nextDay.js` + `nextDay.test.js`); a module moves into its own folder only if
+  it outgrows two files.
 - Test specs: for each function, give where it fits in the app (which screen or
   moment calls it, and why), its inputs (every parameter, including what null
   means), its output (one line per rule), and what it throws. Write fixtures out

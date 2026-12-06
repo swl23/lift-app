@@ -8,7 +8,7 @@ changes status.
 
 ## Phase
 
-Phase 3: React screens. Kickoff and style direction done; setup is next.
+Phase 3: React screens. Kickoff, style and font done; setup in progress.
 
 Phase 2 is done (2026-12-05): core logic in `src/core/`, 350 tests. Its kickoff
 notes and step list are kept below for reference.
@@ -23,7 +23,8 @@ mid-workout changes added 2026-11-21 and 2 for `moved_at` added 2026-11-29).
 Decided at kickoff:
 
 - Tests: Node's built-in `node:test`, no dependencies (`npm test`). Revisit
-  Vitest when React arrives in Phase 3.
+  Vitest when React arrives in Phase 3. (Switched to Vitest at Phase 3 setup,
+  2026-12-05: only the import line changed.)
 - Node 24 (pin `engines` in package.json).
 - Workflow: Claude writes each test file, opening with a short spec comment; I
   write the code until the tests pass; Claude reviews.
@@ -46,9 +47,17 @@ Order:
 
 ## Next step
 
-Setup (Claude): Vite, React, Vitest, Testing Library, Tailwind, the fake store,
-shared components, and the self-hosted font files in `public/fonts/`. Then the
-first screen: exercise list and editor.
+Setup PR 2: the fake store. Discuss its API first (which functions screens call,
+the seed data, the delay). Then PR 3, shared components (`Button`, `Stepper`,
+`NumberField`, `Field`, `Screen`), then the first screen: exercise list and
+editor.
+
+Setup PR 1 done 2026-12-05: Vite, React, Vitest, React Testing Library (with
+user-event), Tailwind (with the Prettier class-sorting plugin). Theme colors are
+CSS variables in `src/index.css` with Tailwind's own palette removed; fonts
+self-hosted in `public/fonts/`; the theme icon (`src/theme.js`, `ThemeToggle`)
+works; `App.jsx` is a placeholder for checking the setup on a phone. Core tests
+moved to Vitest (import line only). 385 tests in all.
 
 Font picked 2026-12-05: Mona Sans at 112% width for headings, Inter for body,
 both self-hosted (`docs/style.md`, Type). Chosen from five Google Fonts pairs on
@@ -125,5 +134,4 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 
 ## Open items
 
-- Screen folders: proposed `src/screens/<ScreenName>/` (component, test
-  together), keeping `src/core/` as is. Confirm at setup.
+- None right now.
