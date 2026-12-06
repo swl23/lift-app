@@ -1,4 +1,4 @@
-import { exercisesToConfirm } from "./confirmScreen.js";
+import { summaryRows } from "./confirmScreen.js";
 import { getNextDayId } from "./nextDay.js";
 
 function startWorkout(kind, day_id) {
@@ -81,13 +81,13 @@ function lastLoggedExerciseId(workoutExercises) {
   }
 }
 
-function finishMessage(unfinishedCount) {
+function unfinishedNotice(unfinishedCount) {
   if (!unfinishedCount) {
-    return "End workout?";
+    return null;
   } else if (unfinishedCount === 1) {
-    return "End workout? 1 exercise unfinished";
+    return "1 exercise unfinished";
   } else {
-    return `End workout? ${unfinishedCount} exercises unfinished`;
+    return `${unfinishedCount} exercises unfinished`;
   }
 }
 
@@ -99,40 +99,57 @@ function discardMessage(workoutExercises) {
     : `Delete this workout and its ${count} sets?`;
 }
 
-function submitWorkout(workout, program, days, workoutExercises, now) {
-  if (workout.status === "submitted") {
-    throw new Error("WTF");
-  } else if (exercisesToConfirm(workout, workoutExercises).length > 0) {
-    throw new Error("Confirm screens still waiting.");
+function submitWorkout(workout, program, days, workoutExercises, targets, now) {
+  if (workout.status !== "open") {
+    throw new Error("Workout isn't open.");
   }
-  let result = {
+
+  // Every summary row with a target needs exactly one confirmed target.
+  const listedIds = summaryRows(workout, workoutExercises)
+    .filter((row) => row.has_target)
+    .map((row) => row.id);
+  const targetIds = targets.map((target) => target.id);
+  if (
+    targetIds.length !== listedIds.length ||
+    !listedIds.every((id) => targetIds.includes(id))
+  ) {
+    throw new Error("Targets don't match the summary.");
+  }
+
+  const result = {
     workout: {
       ...workout,
       status: "submitted",
       submitted_at: now,
     },
+    program_update: null,
+    exercise_updates: [],
     track_updates: [],
   };
-  if (workout.kind !== "program") {
-    result.program_update = null;
-  } else {
+  if (workout.kind === "program") {
     result.program_update = {
       id: program.id,
       next_day_id: getNextDayId(program, days, result.workout),
     };
-
-    workoutExercises
-      .filter((exercise) => exercise.confirmed_at !== null)
-      .sort((a, b) => a.position - b.position)
-      .map((exercise) =>
-        result.track_updates.push({
-          id: exercise.track_id,
-          target_reps: exercise.next_reps,
-          weight_lb: exercise.next_weight_lb,
-          moved_at: now,
-        }),
-      );
   }
+
+  // listedIds is already in position order.
+  listedIds.forEach((id) => {
+    const exercise = workoutExercises.find((entry) => entry.id === id);
+    const target = targets.find((entry) => entry.id === id);
+    result.exercise_updates.push({
+      id: id,
+      confirmed_at: now,
+      next_reps: target.next_reps,
+      next_weight_lb: target.next_weight_lb,
+    });
+    result.track_updates.push({
+      id: exercise.track_id,
+      target_reps: target.next_reps,
+      weight_lb: target.next_weight_lb,
+      moved_at: now,
+    });
+  });
 
   return result;
 }
@@ -159,7 +176,7 @@ export {
   unfinishedSlots,
   resumeSlotId,
   lastLoggedExerciseId,
-  finishMessage,
+  unfinishedNotice,
   discardMessage,
   submitWorkout,
   startScreen,

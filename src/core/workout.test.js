@@ -11,8 +11,9 @@
  *            [{ id, slot_id, track_id, position, measurement_type,
  *               set_count, confirmed_at, next_reps, next_weight_lb,
  *               removed_at, sets }]
- *            any order. The same shape as exercisesToConfirm's input, plus
- *            slot_id, track_id, the confirmed next values and removed_at.
+ *            any order. The same shape as summaryRows's input, plus
+ *            slot_id and the confirmed next values (all empty until
+ *            submit).
  *            slot_id, track_id and set_count are null in freeform and for
  *            an exercise added for today (req 29). removed_at is filled
  *            when a planned exercise was removed from today (req 28).
@@ -40,26 +41,34 @@
  *   recently logged set. null if nothing is logged, including when every
  *   row has no sets.
  *
- * finishMessage(unfinishedCount) -> text
- *   0: "End workout?"  1: "End workout? 1 exercise unfinished"
- *   2+: "End workout? N exercises unfinished"
+ * unfinishedNotice(unfinishedCount) -> text | null
+ *   The notice at the top of the Finish summary (req 15): the screen passes
+ *   how many summary rows are unfinished. 0: null (no notice).
+ *   1: "1 exercise unfinished"  2+: "N exercises unfinished"
  *
  * discardMessage(workoutExercises) -> text
  *   "Delete this workout and its N sets?" ("1 set" for one).
  *
- * submitWorkout(workout, program, days, workoutExercises, now)
- *   -> { workout, program_update, track_updates }
- *   workout         the input workout with status "submitted" and
- *                   submitted_at = now
- *   program_update  { id, next_day_id } when next day moves (program
- *                   workouts only, via getNextDayId), otherwise null
- *   track_updates   program workouts only: one
- *                   { id, target_reps, weight_lb, moved_at } per confirmed
- *                   exercise, copied from next_reps and next_weight_lb, with
- *                   moved_at = now (014), in workout position order. []
- *                   otherwise.
- *   Throws when the workout isn't open, or exercisesToConfirm still lists
- *   anything (req 26: the confirm screens come before submitting).
+ * submitWorkout(workout, program, days, workoutExercises, targets, now)
+ *   -> { workout, program_update, exercise_updates, track_updates }
+ *   Where it fits: "Submit workout" on the Finish summary (req 25). One step
+ *   saves the workout, confirms every target and moves the tracks.
+ *   targets          [{ id, next_reps, next_weight_lb }], one per summary
+ *                    row with has_target (workout exercise id), as the
+ *                    summary shows them now; [] when there are none
+ *                    (off-program, freeform, or no reps exercises)
+ *   workout          the input workout with status "submitted" and
+ *                    submitted_at = now
+ *   program_update   { id, next_day_id } when next day moves (program
+ *                    workouts only, via getNextDayId), otherwise null
+ *   exercise_updates one { id, confirmed_at, next_reps, next_weight_lb } per
+ *                    target, with confirmed_at = now, in workout position
+ *                    order
+ *   track_updates    one { id, target_reps, weight_lb, moved_at } per target,
+ *                    to the exercise's track, with moved_at = now (014),
+ *                    unchanged targets included, in workout position order
+ *   Throws when the workout isn't open, or targets don't match the summary's
+ *   rows with a target (one missing, an extra or unknown id, or a repeat).
  *
  * startScreen(openWorkout, programs) -> screen name
  *   Where it fits: every time the app opens, and when the main screen is
@@ -89,12 +98,15 @@
  *   - Unfinished counts every measurement type, not only reps.
  *   - Unfinished order comes from slot position. A workout exercise's
  *     position is its order within the workout, which can differ.
- *   - Only reps exercises get a confirm screen, so a finished timed
- *     exercise never blocks submitting and never updates its track.
- *   - An exercise whose slot was deleted has no plan, so it never blocks
- *     submitting either.
+ *   - Only reps exercises get a target, so a timed exercise never updates
+ *     its track.
+ *   - An exercise whose slot was deleted has no plan and no target.
  *   - Logging more sets than planned still counts as finished.
- *   - An unconfirmed exercise (partly logged) leaves its track alone.
+ *   - An unfinished exercise is still confirmed: it gets the same target
+ *     again unless the user changed it, and its moved_at updates (009
+ *     amendment).
+ *   - Submit checks the targets match the summary instead of trusting the
+ *     screen, so a lift can't silently miss its update.
  *   - Off-program-day workouts get the unfinished message, since they have a
  *     plan, but never move next day or tracks (008, req 27).
  *   - Pure functions: inputs are never changed.
@@ -107,7 +119,7 @@ import {
   unfinishedSlots,
   resumeSlotId,
   lastLoggedExerciseId,
-  finishMessage,
+  unfinishedNotice,
   discardMessage,
   submitWorkout,
   startScreen,
@@ -153,7 +165,7 @@ const slots = [
   { id: "rows", position: 2, set_count: 3 },
 ];
 
-// Bench, 3 of 3 sets, confirmed: 9 reps at 135 lb next time.
+// Bench, 3 of 3 sets. Nothing is confirmed before submit.
 const benchDone = {
   id: "we-bench",
   slot_id: "bench",
@@ -161,32 +173,17 @@ const benchDone = {
   position: 1,
   measurement_type: "reps",
   set_count: 3,
-  confirmed_at: at("19:00"),
-  next_reps: 9,
-  next_weight_lb: 135,
+  confirmed_at: null,
+  next_reps: null,
+  next_weight_lb: null,
   removed_at: null,
   sets: sets(3),
 };
-// Bench, 2 of 3 sets: no confirm screen yet, so nothing confirmed.
-const benchPartial = {
-  ...benchDone,
-  sets: sets(2),
-  confirmed_at: null,
-  next_reps: null,
-  next_weight_lb: null,
-};
+// Bench, 2 of 3 sets.
+const benchPartial = { ...benchDone, sets: sets(2) };
 // Bench, 4 of 3 sets: one extra set past the plan.
 const benchExtra = { ...benchDone, sets: sets(4) };
-// Bench, 3 of 3 sets, never confirmed (an off-program day has no confirm
-// screen).
-const benchUnconfirmed = {
-  ...benchDone,
-  confirmed_at: null,
-  next_reps: null,
-  next_weight_lb: null,
-};
-
-// Rows, 3 of 3 sets, confirmed: 8 reps at 115 lb next time.
+// Rows, 3 of 3 sets.
 const rowsDone = {
   id: "we-rows",
   slot_id: "rows",
@@ -194,24 +191,17 @@ const rowsDone = {
   position: 2,
   measurement_type: "reps",
   set_count: 3,
-  confirmed_at: at("19:00"),
-  next_reps: 8,
-  next_weight_lb: 115,
+  confirmed_at: null,
+  next_reps: null,
+  next_weight_lb: null,
   removed_at: null,
   sets: sets(3),
 };
 
-// Rows, removed from today: no sets, nothing confirmed (req 28).
-const rowsRemoved = {
-  ...rowsDone,
-  sets: [],
-  confirmed_at: null,
-  next_reps: null,
-  next_weight_lb: null,
-  removed_at: at("18:30"),
-};
+// Rows, removed from today: no sets (req 28).
+const rowsRemoved = { ...rowsDone, sets: [], removed_at: at("18:30") };
 
-// Curls, 3 of 3 sets, confirmed: 12 reps at 25 lb next time.
+// Curls, 3 of 3 sets.
 const curlsDone = {
   id: "we-curls",
   slot_id: "curls",
@@ -219,20 +209,14 @@ const curlsDone = {
   position: 3,
   measurement_type: "reps",
   set_count: 3,
-  confirmed_at: at("19:00"),
-  next_reps: 12,
-  next_weight_lb: 25,
-  removed_at: null,
-  sets: sets(3),
-};
-// Curls, 1 of 3 sets: nothing confirmed.
-const curlsPartial = {
-  ...curlsDone,
-  sets: sets(1),
   confirmed_at: null,
   next_reps: null,
   next_weight_lb: null,
+  removed_at: null,
+  sets: sets(3),
 };
+// Curls, 1 of 3 sets.
+const curlsPartial = { ...curlsDone, sets: sets(1) };
 
 // Freeform exercises: no slot, track or plan.
 const freeformDips = {
@@ -387,7 +371,7 @@ describe("unfinishedSlots", () => {
   test("a slot whose row has no sets yet is unfinished", () => {
     // From the first set, every slot has a row (todayList). Rows' row has
     // no sets yet.
-    const rowsUntouched = { ...rowsDone, sets: [], confirmed_at: null };
+    const rowsUntouched = { ...rowsDone, sets: [] };
     const logs = [benchDone, rowsUntouched, curlsDone];
     assert.deepEqual(unfinishedSlots(programWorkout, slots, logs), ["rows"]);
   });
@@ -593,17 +577,17 @@ describe("lastLoggedExerciseId", () => {
   });
 });
 
-describe("finishMessage", () => {
-  test("nothing unfinished", () => {
-    assert.equal(finishMessage(0), "End workout?");
+describe("unfinishedNotice", () => {
+  test("nothing unfinished: no notice", () => {
+    assert.equal(unfinishedNotice(0), null);
   });
 
   test("one exercise, singular", () => {
-    assert.equal(finishMessage(1), "End workout? 1 exercise unfinished");
+    assert.equal(unfinishedNotice(1), "1 exercise unfinished");
   });
 
   test("several exercises, plural", () => {
-    assert.equal(finishMessage(2), "End workout? 2 exercises unfinished");
+    assert.equal(unfinishedNotice(2), "2 exercises unfinished");
   });
 });
 
@@ -621,16 +605,21 @@ describe("discardMessage", () => {
 
 describe("submitWorkout", () => {
   // Out of position order on purpose.
-  const allConfirmed = [curlsDone, benchDone, rowsDone];
+  const allDone = [curlsDone, benchDone, rowsDone];
+
+  // What the summary shows for Upper 1 when Submit is tapped: bench and
+  // rows move up, curls stays at its current target. Also out of order.
+  const benchTarget = { id: "we-bench", next_reps: 9, next_weight_lb: 135 };
+  const rowsTarget = { id: "we-rows", next_reps: 8, next_weight_lb: 115 };
+  const curlsTarget = { id: "we-curls", next_reps: 12, next_weight_lb: 25 };
+  const allTargets = [rowsTarget, curlsTarget, benchTarget];
+
+  function submit(workout, logs, targets) {
+    return submitWorkout(workout, program, days, logs, targets, now);
+  }
 
   test("marks the workout submitted at the given time", () => {
-    const result = submitWorkout(
-      programWorkout,
-      program,
-      days,
-      allConfirmed,
-      now,
-    );
+    const result = submit(programWorkout, allDone, allTargets);
     assert.deepEqual(result.workout, {
       kind: "program",
       status: "submitted",
@@ -645,35 +634,49 @@ describe("submitWorkout", () => {
       programWorkout,
       program,
       days,
-      allConfirmed,
+      allDone,
+      allTargets,
       later,
     );
     assert.equal(result.workout.submitted_at, later);
+    assert.equal(result.exercise_updates[0].confirmed_at, later);
     assert.equal(result.track_updates[0].moved_at, later);
   });
 
   test("a program workout moves next day", () => {
-    const result = submitWorkout(
-      programWorkout,
-      program,
-      days,
-      allConfirmed,
-      now,
-    );
+    const result = submit(programWorkout, allDone, allTargets);
     assert.deepEqual(result.program_update, {
       id: "p1",
       next_day_id: "lower-1",
     });
   });
 
-  test("a program workout copies confirmed targets, in position order", () => {
-    const result = submitWorkout(
-      programWorkout,
-      program,
-      days,
-      allConfirmed,
-      now,
-    );
+  test("confirms every target on its exercise, in position order", () => {
+    const result = submit(programWorkout, allDone, allTargets);
+    assert.deepEqual(result.exercise_updates, [
+      {
+        id: "we-bench",
+        confirmed_at: now,
+        next_reps: 9,
+        next_weight_lb: 135,
+      },
+      {
+        id: "we-rows",
+        confirmed_at: now,
+        next_reps: 8,
+        next_weight_lb: 115,
+      },
+      {
+        id: "we-curls",
+        confirmed_at: now,
+        next_reps: 12,
+        next_weight_lb: 25,
+      },
+    ]);
+  });
+
+  test("moves every track, unchanged ones included, in position order", () => {
+    const result = submit(programWorkout, allDone, allTargets);
     assert.deepEqual(result.track_updates, [
       {
         id: "track-bench",
@@ -697,7 +700,7 @@ describe("submitWorkout", () => {
   });
 
   test("copies AMRAP and Bodyweight targets as empty values", () => {
-    // Dips, 3 of 3 sets, confirmed with no rep target and no added weight.
+    // Dips, 3 of 3 sets, AMRAP at Bodyweight.
     const amrapDips = {
       id: "we-dips",
       slot_id: "dips",
@@ -705,19 +708,14 @@ describe("submitWorkout", () => {
       position: 4,
       measurement_type: "reps",
       set_count: 3,
-      confirmed_at: at("19:00"),
+      confirmed_at: null,
       next_reps: null,
       next_weight_lb: null,
       removed_at: null,
       sets: sets(3),
     };
-    const result = submitWorkout(
-      programWorkout,
-      program,
-      days,
-      [amrapDips],
-      now,
-    );
+    const dipsTarget = { id: "we-dips", next_reps: null, next_weight_lb: null };
+    const result = submit(programWorkout, [amrapDips], [dipsTarget]);
     assert.deepEqual(result.track_updates, [
       {
         id: "track-dips",
@@ -728,86 +726,98 @@ describe("submitWorkout", () => {
     ]);
   });
 
-  test("a partly logged exercise leaves its track alone", () => {
-    // Bench 2 of 3: no confirm screen, so nothing confirmed.
+  test("an unfinished exercise is still confirmed", () => {
+    // Bench 2 of 3: the summary offered the same target again (req 23).
     const logs = [benchPartial, rowsDone];
-    const result = submitWorkout(programWorkout, program, days, logs, now);
-    assert.deepEqual(result.track_updates, [
-      {
-        id: "track-rows",
-        target_reps: 8,
-        weight_lb: 115,
-        moved_at: now,
-      },
-    ]);
+    const sameBench = { id: "we-bench", next_reps: 8, next_weight_lb: 135 };
+    const result = submit(programWorkout, logs, [sameBench, rowsTarget]);
+    assert.deepEqual(
+      result.track_updates.map((update) => [update.id, update.target_reps]),
+      [
+        ["track-bench", 8],
+        ["track-rows", 8],
+      ],
+    );
+  });
+
+  test("an untouched planned exercise is confirmed too", () => {
+    // Rows never logged: listed as unfinished, still gets a target.
+    const rowsUntouched = { ...rowsDone, sets: [] };
+    const logs = [benchDone, rowsUntouched];
+    const result = submit(programWorkout, logs, [benchTarget, rowsTarget]);
+    assert.deepEqual(
+      result.exercise_updates.map((update) => update.id),
+      ["we-bench", "we-rows"],
+    );
   });
 
   test("an off-program day moves nothing", () => {
-    const logs = [benchUnconfirmed];
-    const result = submitWorkout(offDayWorkout, program, days, logs, now);
+    const result = submit(offDayWorkout, [benchDone], []);
     assert.equal(result.workout.status, "submitted");
     assert.equal(result.program_update, null);
+    assert.deepEqual(result.exercise_updates, []);
     assert.deepEqual(result.track_updates, []);
   });
+
   test("a freeform workout moves nothing", () => {
-    const logs = [freeformDips];
-    const result = submitWorkout(freeformWorkout, program, days, logs, now);
+    const result = submit(freeformWorkout, [freeformDips], []);
     assert.equal(result.program_update, null);
+    assert.deepEqual(result.exercise_updates, []);
     assert.deepEqual(result.track_updates, []);
   });
 
   test("a freeform workout works with no active program", () => {
     const logs = [freeformDips];
-    const result = submitWorkout(freeformWorkout, null, [], logs, now);
+    const result = submitWorkout(freeformWorkout, null, [], logs, [], now);
     assert.equal(result.workout.submitted_at, now);
     assert.equal(result.program_update, null);
   });
 
-  test("throws while a confirm screen is still waiting", () => {
-    // Rows has all 3 sets but OK was never tapped (req 26).
-    const logs = [benchDone, { ...rowsDone, confirmed_at: null }];
+  test("throws when a listed exercise has no target", () => {
+    // Rows is on the summary, but its target wasn't passed.
     assert.throws(() =>
-      submitWorkout(programWorkout, program, days, logs, now),
+      submit(programWorkout, allDone, [benchTarget, curlsTarget]),
     );
   });
 
-  test("throws when extra sets skipped the confirm screen", () => {
-    // Bench has 4 of 3 sets, still unconfirmed (req 26).
-    const logs = [{ ...benchExtra, confirmed_at: null }];
+  test("throws for a target that isn't on the summary", () => {
+    const stray = { id: "we-flyes", next_reps: 10, next_weight_lb: 20 };
     assert.throws(() =>
-      submitWorkout(programWorkout, program, days, logs, now),
+      submit(programWorkout, allDone, [...allTargets, stray]),
     );
   });
 
-  test("an exercise whose slot was deleted doesn't block submitting", () => {
+  test("throws for the same exercise twice", () => {
+    assert.throws(() =>
+      submit(programWorkout, allDone, [benchTarget, benchTarget, rowsTarget]),
+    );
+  });
+
+  test("throws for targets on an off-program day", () => {
+    assert.throws(() => submit(offDayWorkout, [benchDone], [benchTarget]));
+  });
+
+  test("an exercise whose slot was deleted gets no target", () => {
     // Use case: mid-workout, the user removes rows from the program after
     // logging it. The row keeps its sets but loses its slot, so it has no
-    // plan and no confirm screen, and leaves tracks alone.
+    // plan and no target, and leaves tracks alone.
     const rowsSlotDeleted = {
       ...rowsDone,
       slot_id: null,
       track_id: null,
       set_count: null,
-      confirmed_at: null,
-      next_reps: null,
-      next_weight_lb: null,
     };
     const logs = [benchDone, rowsSlotDeleted];
-    const result = submitWorkout(programWorkout, program, days, logs, now);
+    const result = submit(programWorkout, logs, [benchTarget]);
     assert.equal(result.workout.status, "submitted");
-    assert.deepEqual(result.track_updates, [
-      {
-        id: "track-bench",
-        target_reps: 9,
-        weight_lb: 135,
-        moved_at: now,
-      },
-    ]);
+    assert.deepEqual(
+      result.track_updates.map((update) => update.id),
+      ["track-bench"],
+    );
   });
 
-  test("a finished timed exercise doesn't block submitting", () => {
-    // Plank, 2 of 2 timed sets. Timed exercises have no confirm screen, so
-    // it's never confirmed and leaves its track alone.
+  test("a timed exercise gets no target", () => {
+    // Plank, 2 of 2 timed sets: listed on the summary without a target.
     const plankDone = {
       id: "we-plank",
       slot_id: "plank",
@@ -821,21 +831,19 @@ describe("submitWorkout", () => {
       removed_at: null,
       sets: sets(2),
     };
-    const logs = [...allConfirmed, plankDone];
-    const result = submitWorkout(programWorkout, program, days, logs, now);
-    assert.equal(result.workout.status, "submitted");
+    const logs = [...allDone, plankDone];
+    const result = submit(programWorkout, logs, allTargets);
     assert.deepEqual(
       result.track_updates.map((update) => update.id),
       ["track-bench", "track-rows", "track-curls"],
     );
   });
 
-  test("removed and added-for-today exercises never block or move tracks", () => {
+  test("removed and added-for-today exercises get no target", () => {
     // Rows swiped away, cable flyes added for today and logged (req 28, 29).
     const flyes = { ...freeformDips, id: "we-flyes", position: 4 };
     const logs = [benchDone, rowsRemoved, curlsDone, flyes];
-    const result = submitWorkout(programWorkout, program, days, logs, now);
-    assert.equal(result.workout.status, "submitted");
+    const result = submit(programWorkout, logs, [benchTarget, curlsTarget]);
     assert.deepEqual(
       result.track_updates.map((update) => update.id),
       ["track-bench", "track-curls"],
@@ -844,17 +852,19 @@ describe("submitWorkout", () => {
 
   test("throws for a workout that's already submitted", () => {
     const done = { ...programWorkout, status: "submitted" };
-    assert.throws(() => submitWorkout(done, program, days, allConfirmed, now));
+    assert.throws(() => submit(done, allDone, allTargets));
   });
 
   test("doesn't change its inputs", () => {
     const workoutCopy = structuredClone(programWorkout);
     const programCopy = structuredClone(program);
-    const logsCopy = structuredClone(allConfirmed);
-    submitWorkout(programWorkout, program, days, allConfirmed, now);
+    const logsCopy = structuredClone(allDone);
+    const targetsCopy = structuredClone(allTargets);
+    submit(programWorkout, allDone, allTargets);
     assert.deepEqual(programWorkout, workoutCopy);
     assert.deepEqual(program, programCopy);
-    assert.deepEqual(allConfirmed, logsCopy);
+    assert.deepEqual(allDone, logsCopy);
+    assert.deepEqual(allTargets, targetsCopy);
   });
 });
 
