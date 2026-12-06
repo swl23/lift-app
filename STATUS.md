@@ -46,10 +46,13 @@ Order:
 
 ## Next step
 
-Font choice, in its own chat (Claude picks options from my font folder; fills
-the Type section of `docs/style.md`). Then setup (Claude): Vite, React, Vitest,
-Testing Library, Tailwind, the fake store and shared components. Then the first
-screen: exercise list and editor.
+Setup (Claude): Vite, React, Vitest, Testing Library, Tailwind, the fake store,
+shared components, and the self-hosted font files in `public/fonts/`. Then the
+first screen: exercise list and editor.
+
+Font picked 2026-12-05: Mona Sans at 112% width for headings, Inter for body,
+both self-hosted (`docs/style.md`, Type). Chosen from five Google Fonts pairs on
+a comparison canvas, to avoid licensing issues with commercial fonts.
 
 Style direction done 2026-12-05: `docs/style.md` records it (monochrome, Aurora
 accent used sparingly, dark first, layout C workout screen, motion rules), with
@@ -120,7 +123,6 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
   screens still waiting" guard in `submitWorkout` assume per-exercise confirms.
   Rework them (summary rows; submit takes the confirmed targets) before the
   workout screen is built. Claude writes the tests first, as usual.
-- Font: open (see Next step).
 
 - Screen folders: proposed `src/screens/<ScreenName>/` (component, test
   together), keeping `src/core/` as is. Confirm at setup.

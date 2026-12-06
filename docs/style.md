@@ -1,8 +1,8 @@
 # Style
 
-Status: direction agreed 2026-12-05, font still open. The look and feel of the
-Phase 3 screens. Claude styles every screen from this file (015); change it here
-first when the direction changes.
+Status: direction agreed 2026-12-05, font picked the same day. The look and feel
+of the Phase 3 screens. Claude styles every screen from this file (015); change
+it here first when the direction changes.
 
 Mockup (private canvas, interactive):
 https://claude.ai/artifact/3usmYgRUoMjKViVnZiLu2D. It has the workout screen
@@ -86,25 +86,37 @@ information, not a scolding.
 
 ## Type
 
-- **Font: open.** It gets its own chat, picking from my font folder. The mockup
-  uses Inter as a stand-in.
+- **Headings: Mona Sans at 112% width.** Exercise names, screen titles, and the
+  numbers inside set circles and steppers. The extra width makes a name read as
+  a shape without more weight or color.
+- **Body: Inter.** Everything else: targets, labels, status lines, chips, tags,
+  buttons and typed fields.
+- Both are free Google Fonts (SIL Open Font License), used as variable fonts, so
+  in-between weights like 550 and 650 work. Picked from five pairs on the
+  comparison canvas: https://claude.ai/artifact/FsXCgotBP4joueFnqxZ1PT.
+- **Self-hosted:** the variable woff2 files live in `public/fonts/`, declared
+  with `@font-face` in our own CSS. No npm package and no Google Fonts link, so
+  phones never contact Google and the installed app (003) can cache them.
+- Fallbacks: `"Mona Sans", system-ui, sans-serif` and
+  `Inter, system-ui, sans-serif`. The 112% width needs Mona Sans's width axis,
+  so its `@font-face` declares `font-stretch: 75% 125%`.
 - Every number uses tabular figures (`font-variant-numeric: tabular-nums`) so
   digits don't shift as values change.
 - Weight is always "lb", never "lbs". Times are `m:ss`.
 - Sentence case everywhere, including buttons.
 
-Sizes used in the mockup (to revisit with the font):
-
-| Size | Weight | Used for                               |
-| ---- | ------ | -------------------------------------- |
-| 12px | 500    | Weight note under a set, tags          |
-| 13px | 500    | Labels, a closed row's target          |
-| 15px | 400    | Secondary text (targets, status)       |
-| 17px | 550    | A closed exercise's name, header title |
-| 19px | 600    | The "next set" line on the open card   |
-| 24px | 650    | Values in steppers                     |
-| 26px | 650    | The open exercise's name               |
-| 28px | 650    | Done screen title                      |
+| Size | Weight | Font      | Used for                                    |
+| ---- | ------ | --------- | ------------------------------------------- |
+| 12px | 500    | Inter     | Weight note under a set, tags               |
+| 13px | 500    | Inter     | Labels, a closed row's target, summary chip |
+| 15px | 400    | Inter     | Secondary text (targets, status)            |
+| 15px | 550    | Inter     | Small button labels (Finish)                |
+| 17px | 550    | Mona Sans | A closed exercise's name, header title      |
+| 17px | 600    | Inter     | Main button labels (Submit, Save set)       |
+| 19px | 600    | Inter     | The "next set" line on the open card        |
+| 24px | 650    | Mona Sans | Values in steppers                          |
+| 26px | 650    | Mona Sans | The open exercise's name, set-circle labels |
+| 28px | 650    | Mona Sans | Done screen title                           |
 
 ## Space and shape
 
