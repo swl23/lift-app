@@ -47,10 +47,17 @@ Order:
 
 ## Next step
 
-Setup PR 2: the fake store. Discuss its API first (which functions screens call,
-the seed data, the delay). Then PR 3, shared components (`Button`, `Stepper`,
-`NumberField`, `Field`, `Screen`), then the first screen: exercise list and
-editor.
+Setup PR 3: shared components (`Button`, `Stepper`, `NumberField`, `Field`,
+`Screen`). Then the first screen: exercise list and editor.
+
+Setup PR 2 done 2026-12-05: record 016 (store functions per user action, rules
+stay in core, all-or-nothing writes, functions land with their screens). The
+fake store in `src/data/store.js` has the foundation (localStorage, 400 ms
+delay, fail-next-save, reset and empty) and the exercise functions; `seed.js`
+holds my split (machines' lowest weight 5 lb, dips Bodyweight, Upper 1 next). A
+"Dev" menu in development builds switches the delay, fails the next save, and
+resets or empties the data. The store turns refused or unreadable storage into
+`save_failed` or a fresh seed. 427 tests in all.
 
 Setup PR 1 done 2026-12-05: Vite, React, Vitest, React Testing Library (with
 user-event), Tailwind (with the Prettier class-sorting plugin). Theme colors are
@@ -119,14 +126,14 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
   keg-only, so binaries are in `/opt/homebrew/opt/postgresql@16/bin`.
 - `docs/style.md`: the visual direction for Phase 3 (colors, type, shapes,
   shared pieces, motion), plus the mockup link.
-- `docs/decisions/`: records 001–015. Latest: 009 amended 2026-12-05, confirm at
-  Finish (one summary screen). 015, the Phase 3 stack and who writes what. 014,
-  new tracks pre-fill from a moved track, then logged sets, then an unmoved
-  track. 013, the active program is optional (deleting it leaves none active;
-  req 11 and 18 updated). 012, program days are editable defaults (add and
-  remove exercises mid-workout); 010 amended to match. 006 amended 2026-11-17 to
-  add single progression; 009 amended 2026-11-17 to add typed values and lowest
-  weight.
+- `docs/decisions/`: records 001–016. Latest: 016, store functions are per user
+  action. 009 amended 2026-12-05, confirm at Finish (one summary screen). 015,
+  the Phase 3 stack and who writes what. 014, new tracks pre-fill from a moved
+  track, then logged sets, then an unmoved track. 013, the active program is
+  optional (deleting it leaves none active; req 11 and 18 updated). 012, program
+  days are editable defaults (add and remove exercises mid-workout); 010 amended
+  to match. 006 amended 2026-11-17 to add single progression; 009 amended
+  2026-11-17 to add typed values and lowest weight.
 - `docs/later.md`: deferred features (offline sync, tags, timed progression,
   progress charts, TypeScript, hiding exercises).
 - `examples/current-program.md`: my 4-day split, used as example data only.

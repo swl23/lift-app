@@ -1,4 +1,5 @@
 import ThemeToggle from "./components/ThemeToggle.jsx";
+import DevMenu from "./components/DevMenu.jsx";
 
 /*
  * Placeholder until the first screen is built. It checks the setup on a
@@ -32,6 +33,9 @@ function App() {
           ),
         )}
       </div>
+
+      {/* Dev tools for the fake store; left out of production builds. */}
+      {import.meta.env.DEV && <DevMenu />}
     </main>
   );
 }
