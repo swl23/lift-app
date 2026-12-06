@@ -1,7 +1,7 @@
 /*
- * Confirm screen rules: the − / + buttons, typed values, and which exercises
- * still need confirming. Decision 009 (and its amendment); requirements 1,
- * 23, 24, 26.
+ * Finish summary rules: the − / + buttons, typed values, which exercises get
+ * a row, and the change chips. Decision 009 (and its amendment); requirements
+ * 1, 15, 21, 23, 24.
  *
  * Weights are numbers in lb; null = Bodyweight, as in the tables.
  * lowest_weight_lb is the exercise's floor for targets: a number, or null when
@@ -32,24 +32,54 @@
  *   A typed whole number from 1 to 200, spaces ignored. Anything else returns
  *   `previous`.
  *
- * exercisesToConfirm(workout, workoutExercises) -> [workout exercise id]
- *   The confirm screens to show on Resume and before Finish (req 26), in
- *   workout position order.
+ * summaryRows(workout, workoutExercises)
+ *   -> [{ id, sets_logged, set_count, unfinished, has_target }]
+ *   Where it fits: the Finish summary (req 15, 21, 23). It decides which
+ *   exercises get a row, which carry the amber unfinished tag, and which get
+ *   next time's target. The screen counts the unfinished rows for the notice
+ *   at the top (unfinishedNotice in workout.js), and submitWorkout uses
+ *   has_target to check it got every target.
  *   workout           { kind }  'program', 'off_program_day' or 'freeform'
- *   workoutExercises  [{ id, position, measurement_type, confirmed_at,
- *                        set_count, sets }], any order
- *                     set_count is the slot's (null when there's no slot);
+ *   workoutExercises  [{ id, position, measurement_type, track_id,
+ *                        set_count, removed_at, sets }], any order
+ *                     set_count and track_id are the slot's (null when there's
+ *                     no slot: freeform, added for today, slot deleted);
+ *                     removed_at is filled when removed from today (req 28);
  *                     sets is the exercise's logged sets
- *   An exercise needs confirming when: the workout is a program workout,
- *   it's a reps exercise, it has a slot, at least set_count sets are logged,
- *   and confirmed_at is empty.
+ *   Output, one row per listed exercise, in workout position order:
+ *   - Listed: not removed from today, and planned (set_count isn't null) or
+ *     at least one set logged. A planned exercise with no sets is listed.
+ *   - sets_logged: how many sets are logged; set_count: copied (or null).
+ *   - unfinished: planned, and fewer sets logged than set_count.
+ *   - has_target: a program workout's reps exercise (AMRAP included) with a
+ *     track. Timed and done exercises, and every exercise in an off-program
+ *     or freeform workout, have none.
+ *
+ * changeLabels(track, next) -> [text]
+ *   Where it fits: the chip on the right of a summary row with a target. The
+ *   screen shows "Stay" for [] and otherwise one line per label.
+ *   track  { weight_lb, target_reps, rep_min }  the target before this
+ *          workout (weight_lb null = Bodyweight, target_reps null = AMRAP)
+ *   next   { next_weight_lb, next_reps }  the target on the summary now:
+ *          the suggestion, or what the user changed it to
+ *   Output, weight first:
+ *   - Weight changed: "180 lb (+5)", "42.5 lb (−2.5)", or "Bodyweight
+ *     (−2.5)" when it went back to Bodyweight (counted as 0).
+ *   - Reps changed: "9 reps (+1)", "1 rep (−1)". "10 reps (reset)" instead
+ *     when the weight went up and reps dropped to rep_min.
+ *   - Nothing changed: [].
+ *   The minus is a real minus sign (−), not a hyphen.
  *
  * Choices:
  *   - Results are rounded to 2 decimal places, so floating point drift
  *     (1.07 + 2.5 = 3.5700000000000003) never reaches the screen or the
  *     database's numeric(6, 2).
  *   - The floor limits targets only. Logged sets aren't checked here (009).
- *   - A partly logged exercise gets no confirm screen; its track stays as is.
+ *   - An unfinished exercise is still listed, with the same target again
+ *     (suggestNextTarget already returns that) and still editable.
+ *   - Extra sets past the plan still count as finished.
+ *   - An exercise added for today (or whose slot was deleted) with no sets
+ *     isn't listed: it has no plan and nothing to show.
  *   - Pure functions: inputs are never changed.
  */
 
@@ -60,7 +90,8 @@ import {
   stepReps,
   parseWeight,
   parseReps,
-  exercisesToConfirm,
+  summaryRows,
+  changeLabels,
 } from "./confirmScreen.js";
 
 const BAR = 45; // barbell lift: lowest weight is the bar
@@ -238,93 +269,257 @@ describe("parseReps", () => {
   });
 });
 
-describe("exercisesToConfirm", () => {
+describe("summaryRows", () => {
   const program = { kind: "program" };
 
-  // A reps exercise with 3 planned sets. Pass fields to change, e.g.
-  // exercise("a", 1, { confirmed_at: "2026-11-17T10:00:00Z" }).
+  // A planned reps exercise with 3 sets, all logged. Pass fields to change,
+  // e.g. exercise("a", 1, { sets: [{}] }).
   function exercise(id, position, overrides) {
     const defaults = {
       id: id,
       position: position,
       measurement_type: "reps",
-      confirmed_at: null,
+      track_id: `track-${id}`,
       set_count: 3,
+      removed_at: null,
       sets: [{}, {}, {}],
     };
     return { ...defaults, ...overrides };
   }
 
-  test("a fully logged, unconfirmed exercise needs confirming", () => {
-    assert.deepEqual(exercisesToConfirm(program, [exercise("a", 1)]), ["a"]);
+  test("a finished reps exercise gets a target", () => {
+    assert.deepEqual(summaryRows(program, [exercise("a", 1)]), [
+      {
+        id: "a",
+        sets_logged: 3,
+        set_count: 3,
+        unfinished: false,
+        has_target: true,
+      },
+    ]);
   });
 
-  test("a confirmed exercise doesn't", () => {
-    const done = exercise("a", 1, { confirmed_at: "2026-11-17T10:00:00Z" });
-    assert.deepEqual(exercisesToConfirm(program, [done]), []);
+  test("a partly logged exercise is unfinished and still gets a target", () => {
+    const partial = exercise("a", 1, { sets: [{}] });
+    assert.deepEqual(summaryRows(program, [partial]), [
+      {
+        id: "a",
+        sets_logged: 1,
+        set_count: 3,
+        unfinished: true,
+        has_target: true,
+      },
+    ]);
   });
 
-  test("a partly logged exercise doesn't", () => {
-    const partial = exercise("a", 1, { sets: [{}, {}] });
-    assert.deepEqual(exercisesToConfirm(program, [partial]), []);
+  test("a planned exercise with no sets is listed as unfinished", () => {
+    const untouched = exercise("a", 1, { sets: [] });
+    const [row] = summaryRows(program, [untouched]);
+    assert.equal(row.sets_logged, 0);
+    assert.equal(row.unfinished, true);
+    assert.equal(row.has_target, true);
   });
 
-  test("an exercise with no sets logged doesn't", () => {
+  test("extra sets past the plan still count as finished", () => {
+    const extra = exercise("a", 1, { sets: [{}, {}, {}, {}] });
+    assert.equal(summaryRows(program, [extra])[0].unfinished, false);
+  });
+
+  test("timed and done exercises are listed without a target", () => {
+    const timed = exercise("a", 1, { measurement_type: "time", sets: [{}] });
+    const done = exercise("b", 2, { measurement_type: "done" });
+    assert.deepEqual(summaryRows(program, [timed, done]), [
+      {
+        id: "a",
+        sets_logged: 1,
+        set_count: 3,
+        unfinished: true,
+        has_target: false,
+      },
+      {
+        id: "b",
+        sets_logged: 3,
+        set_count: 3,
+        unfinished: false,
+        has_target: false,
+      },
+    ]);
+  });
+
+  test("an exercise removed from today isn't listed", () => {
+    const removed = exercise("a", 1, {
+      sets: [],
+      removed_at: "2026-11-17T18:30:00Z",
+    });
+    assert.deepEqual(summaryRows(program, [removed]), []);
+  });
+
+  test("an exercise added for today is listed without a target", () => {
+    // Req 29: no slot, so no plan and no track.
+    const added = exercise("a", 1, {
+      track_id: null,
+      set_count: null,
+      sets: [{}, {}],
+    });
+    assert.deepEqual(summaryRows(program, [added]), [
+      {
+        id: "a",
+        sets_logged: 2,
+        set_count: null,
+        unfinished: false,
+        has_target: false,
+      },
+    ]);
+  });
+
+  test("an exercise added for today with no sets isn't listed", () => {
+    const added = exercise("a", 1, {
+      track_id: null,
+      set_count: null,
+      sets: [],
+    });
+    assert.deepEqual(summaryRows(program, [added]), []);
+  });
+
+  test("an off-program day lists unfinished exercises but no targets", () => {
+    const list = [exercise("a", 1), exercise("b", 2, { sets: [{}] })];
+    const rows = summaryRows({ kind: "off_program_day" }, list);
     assert.deepEqual(
-      exercisesToConfirm(program, [exercise("a", 1, { sets: [] })]),
-      [],
+      rows.map((row) => [row.id, row.unfinished, row.has_target]),
+      [
+        ["a", false, false],
+        ["b", true, false],
+      ],
     );
   });
 
-  test("extra sets beyond the plan still count as fully logged", () => {
-    const extra = exercise("a", 1, { sets: [{}, {}, {}, {}] });
-    assert.deepEqual(exercisesToConfirm(program, [extra]), ["a"]);
-  });
-
-  test("timed and done exercises never need confirming", () => {
-    const timed = exercise("a", 1, { measurement_type: "time" });
-    const done = exercise("b", 2, { measurement_type: "done" });
-    assert.deepEqual(exercisesToConfirm(program, [timed, done]), []);
-  });
-
-  test("an exercise without a slot doesn't", () => {
-    const noSlot = exercise("a", 1, { set_count: null });
-    assert.deepEqual(exercisesToConfirm(program, [noSlot]), []);
-  });
-
-  test("off-program and freeform workouts have no confirm screens", () => {
-    for (const kind of ["off_program_day", "freeform"]) {
-      assert.deepEqual(exercisesToConfirm({ kind }, [exercise("a", 1)]), []);
-    }
-  });
-
-  test("returns them in workout position order", () => {
-    const list = [exercise("c", 3), exercise("a", 1), exercise("b", 2)];
-    assert.deepEqual(exercisesToConfirm(program, list), ["a", "b", "c"]);
-  });
-
-  test("returns only the ones that need it from a mixed workout", () => {
+  test("a freeform workout lists logged exercises, none unfinished", () => {
+    // Freeform exercises have no slot, track or plan.
+    const freeform = { track_id: null, set_count: null };
     const list = [
-      exercise("a", 1, { confirmed_at: "2026-11-17T10:00:00Z" }),
-      exercise("b", 2),
-      exercise("c", 3, { sets: [{}] }),
-      exercise("d", 4, { measurement_type: "time" }),
-      exercise("e", 5),
+      exercise("a", 1, { ...freeform, sets: [{}, {}] }),
+      exercise("b", 2, { ...freeform, sets: [] }),
     ];
-    assert.deepEqual(exercisesToConfirm(program, list), ["b", "e"]);
+    assert.deepEqual(summaryRows({ kind: "freeform" }, list), [
+      {
+        id: "a",
+        sets_logged: 2,
+        set_count: null,
+        unfinished: false,
+        has_target: false,
+      },
+    ]);
   });
 
-  test("an empty workout has nothing to confirm", () => {
-    assert.deepEqual(exercisesToConfirm(program, []), []);
+  test("returns rows in workout position order", () => {
+    const list = [exercise("c", 3), exercise("a", 1), exercise("b", 2)];
+    assert.deepEqual(
+      summaryRows(program, list).map((row) => row.id),
+      ["a", "b", "c"],
+    );
+  });
+
+  test("an empty workout has no rows", () => {
+    assert.deepEqual(summaryRows(program, []), []);
   });
 
   test("does not change its inputs", () => {
-    const list = [
-      { id: "b", position: 2, measurement_type: "reps", confirmed_at: null },
-      { id: "a", position: 1, measurement_type: "reps", confirmed_at: null },
-    ].map((e) => ({ ...e, set_count: 1, sets: [{}] }));
+    const list = [exercise("b", 2), exercise("a", 1, { sets: [] })];
     const before = structuredClone(list);
-    exercisesToConfirm({ kind: "program" }, list);
+    summaryRows(program, list);
     assert.deepEqual(list, before);
+  });
+});
+
+describe("changeLabels", () => {
+  // Hack squat: range 6–8, currently 7 reps at 100 lb.
+  const hackSquat = { weight_lb: 100, target_reps: 7, rep_min: 6 };
+
+  test("nothing changed: empty, so the chip says Stay", () => {
+    const next = { next_weight_lb: 100, next_reps: 7 };
+    assert.deepEqual(changeLabels(hackSquat, next), []);
+  });
+
+  test("one more rep", () => {
+    const next = { next_weight_lb: 100, next_reps: 8 };
+    assert.deepEqual(changeLabels(hackSquat, next), ["8 reps (+1)"]);
+  });
+
+  test("fewer reps use a minus sign", () => {
+    const next = { next_weight_lb: 100, next_reps: 5 };
+    assert.deepEqual(changeLabels(hackSquat, next), ["5 reps (−2)"]);
+  });
+
+  test("one rep, singular", () => {
+    const track = { weight_lb: 100, target_reps: 2, rep_min: 1 };
+    const next = { next_weight_lb: 100, next_reps: 1 };
+    assert.deepEqual(changeLabels(track, next), ["1 rep (−1)"]);
+  });
+
+  test("weight up and reps back to the bottom of the range: reset", () => {
+    const top = { weight_lb: 100, target_reps: 8, rep_min: 6 };
+    const next = { next_weight_lb: 105, next_reps: 6 };
+    assert.deepEqual(changeLabels(top, next), [
+      "105 lb (+5)",
+      "6 reps (reset)",
+    ]);
+  });
+
+  test("weight up but reps not at the bottom: a plain change", () => {
+    // The user tapped − once after raising the weight.
+    const top = { weight_lb: 100, target_reps: 8, rep_min: 6 };
+    const next = { next_weight_lb: 105, next_reps: 7 };
+    assert.deepEqual(changeLabels(top, next), ["105 lb (+5)", "7 reps (−1)"]);
+  });
+
+  test("weight down and reps down to the bottom: not a reset", () => {
+    const top = { weight_lb: 100, target_reps: 8, rep_min: 6 };
+    const next = { next_weight_lb: 95, next_reps: 6 };
+    assert.deepEqual(changeLabels(top, next), ["95 lb (−5)", "6 reps (−2)"]);
+  });
+
+  test("weight only, with decimals", () => {
+    const pushdown = { weight_lb: 42.5, target_reps: 9, rep_min: 8 };
+    const next = { next_weight_lb: 40, next_reps: 9 };
+    assert.deepEqual(changeLabels(pushdown, next), ["40 lb (−2.5)"]);
+  });
+
+  test("rounds away floating point drift", () => {
+    const track = { weight_lb: 1.07, target_reps: 9, rep_min: 8 };
+    const next = { next_weight_lb: 3.57, next_reps: 9 };
+    assert.deepEqual(changeLabels(track, next), ["3.57 lb (+2.5)"]);
+  });
+
+  test("Bodyweight to 2.5 lb", () => {
+    const dips = { weight_lb: null, target_reps: null, rep_min: null };
+    const next = { next_weight_lb: 2.5, next_reps: null };
+    assert.deepEqual(changeLabels(dips, next), ["2.5 lb (+2.5)"]);
+  });
+
+  test("back to Bodyweight", () => {
+    const dips = { weight_lb: 2.5, target_reps: null, rep_min: null };
+    const next = { next_weight_lb: null, next_reps: null };
+    assert.deepEqual(changeLabels(dips, next), ["Bodyweight (−2.5)"]);
+  });
+
+  test("AMRAP has no reps line", () => {
+    // Seated calf raise, AMRAP at 165 lb.
+    const calves = { weight_lb: 165, target_reps: null, rep_min: null };
+    assert.deepEqual(
+      changeLabels(calves, { next_weight_lb: 165, next_reps: null }),
+      [],
+    );
+    assert.deepEqual(
+      changeLabels(calves, { next_weight_lb: 170, next_reps: null }),
+      ["170 lb (+5)"],
+    );
+  });
+
+  test("does not change its inputs", () => {
+    const track = { ...hackSquat };
+    const next = { next_weight_lb: 105, next_reps: 6 };
+    changeLabels(track, next);
+    assert.deepEqual(track, hackSquat);
+    assert.deepEqual(next, { next_weight_lb: 105, next_reps: 6 });
   });
 });

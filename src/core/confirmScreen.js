@@ -95,37 +95,87 @@ function parseReps(text, previous) {
     return previous;
   }
 }
-/* exercisesToConfirm(workout, workoutExercises) -> [workout exercise id]
+/* summaryRows(workout, workoutExercises)
+  -> [{ id, sets_logged, set_count, unfinished, has_target }]
 
-The confirm screens to show on Resume and before Finish (req 26), in workout position order.
-workout           { kind }  'program', 'off_program_day' or 'freeform'
-
-workoutExercises  [{ id, position, measurement_type, confirmed_at,
-                        set_count, sets }], any order
-                      set_count is the slot's (null when there's no slot);
-                      sets is the exercise's logged sets
-    
-An exercise needs confirming when: the workout is a program workout,
-    it's a reps exercise, it has a slot, at least set_count sets are logged,
-    and confirmed_at is empty. */
-function exercisesToConfirm(workout, workoutExercises) {
-  const confirms = [];
-  if (workout.kind === "program") {
-    workoutExercises.forEach((entry) => {
-      if (
-        entry.confirmed_at === null &&
-        entry.set_count !== null &&
-        entry.sets.length >= entry.set_count &&
-        entry.measurement_type === "reps"
-      ) {
-        confirms.push({ id: entry.id, position: entry.position });
-      }
+The rows of the Finish summary (req 15, 23), in workout position order.
+A row is listed when it isn't removed from today and it's planned (has a
+set_count) or has at least one logged set. unfinished: planned, with fewer
+sets logged than set_count. has_target: a program workout's reps exercise
+with a track, so it gets next time's target. */
+function summaryRows(workout, workoutExercises) {
+  const rows = [];
+  workoutExercises.forEach((exercise) => {
+    const planned = exercise.set_count !== null;
+    if (exercise.removed_at !== null) {
+      return;
+    }
+    if (!planned && exercise.sets.length === 0) {
+      return;
+    }
+    rows.push({
+      id: exercise.id,
+      position: exercise.position,
+      sets_logged: exercise.sets.length,
+      set_count: exercise.set_count,
+      unfinished: planned && exercise.sets.length < exercise.set_count,
+      has_target:
+        workout.kind === "program" &&
+        exercise.measurement_type === "reps" &&
+        exercise.track_id !== null,
     });
-  }
-  const sortedConfirms = confirms
+  });
+  return rows
     .sort((a, b) => a.position - b.position)
-    .map((exercise) => exercise.id);
-  return sortedConfirms;
+    .map(({ position, ...row }) => row);
 }
 
-export { stepWeight, stepReps, parseWeight, parseReps, exercisesToConfirm };
+function round(number) {
+  return Math.round((number + Number.EPSILON) * 100) / 100;
+}
+
+// +5, −2.5 (a real minus sign, as on screen)
+function signed(number) {
+  return number > 0 ? `+${number}` : `−${Math.abs(number)}`;
+}
+
+/* changeLabels(track, next) -> [text]
+
+The summary chip for one row: one line per changed value, weight first.
+[] means nothing changed, and the chip says "Stay". */
+function changeLabels(track, next) {
+  const labels = [];
+  const weightChange = round(
+    (next.next_weight_lb ?? 0) - (track.weight_lb ?? 0),
+  );
+  if (weightChange !== 0) {
+    const value =
+      next.next_weight_lb === null
+        ? "Bodyweight"
+        : `${round(next.next_weight_lb)} lb`;
+    labels.push(`${value} (${signed(weightChange)})`);
+  }
+  if (
+    next.next_reps !== null &&
+    track.target_reps !== null &&
+    next.next_reps !== track.target_reps
+  ) {
+    const reset =
+      weightChange > 0 &&
+      next.next_reps === track.rep_min &&
+      next.next_reps < track.target_reps;
+    const unit = next.next_reps === 1 ? "rep" : "reps";
+    const change = reset ? "reset" : signed(next.next_reps - track.target_reps);
+    labels.push(`${next.next_reps} ${unit} (${change})`);
+  }
+  return labels;
+}
+
+export {
+  stepWeight,
+  stepReps,
+  parseWeight,
+  parseReps,
+  summaryRows,
+  changeLabels,
+};

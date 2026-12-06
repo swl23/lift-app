@@ -90,6 +90,12 @@ req 1, 18, 19) passes 55 tests; 274 in all. Typed weights use a decimal keypad
 Step 6a done 2026-11-28: `src/core/workoutChanges.js` (mid-workout add and
 remove, record 012, req 28–29) passes 61 tests; 219 in all.
 
+009 follow-up done 2026-12-05: `confirmScreen.js` has `summaryRows` (which
+exercises the Finish summary lists, unfinished tags, which get a target) and
+`changeLabels` (the "9 reps (+1)" chips) in place of `exercisesToConfirm`.
+`submitWorkout` takes the summary's targets, confirms every one and moves its
+track. `finishMessage` became `unfinishedNotice`. 368 tests in all.
+
 Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 `exercisesToConfirm` directly, so the confirm rule lives only in
 `confirmScreen.js`.
@@ -118,11 +124,6 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 - The "Lift App Data Model" artifact is the interactive ERD.
 
 ## Open items
-
-- Core follow-up from the 009 amendment: `exercisesToConfirm` and the "Confirm
-  screens still waiting" guard in `submitWorkout` assume per-exercise confirms.
-  Rework them (summary rows; submit takes the confirmed targets) before the
-  workout screen is built. Claude writes the tests first, as usual.
 
 - Screen folders: proposed `src/screens/<ScreenName>/` (component, test
   together), keeping `src/core/` as is. Confirm at setup.

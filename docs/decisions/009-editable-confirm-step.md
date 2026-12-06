@@ -112,8 +112,7 @@ program afterward, which I'd probably forget to do.
     moved" as "most recently in a submitted program workout").
   - `confirmed_at`, `next_reps` and `next_weight_lb` are filled at submit, in
     the same step.
-  - Core follow-up: `exercisesToConfirm` (`src/core/confirmScreen.js`) and the
-    "Confirm screens still waiting" guard in `submitWorkout`
-    (`src/core/workout.js`) were built for per-exercise confirms and need
-    reworking: the summary lists rows instead, and submit takes the confirmed
-    targets as input.
+  - Core follow-up (done 2026-12-05): `exercisesToConfirm` and the "Confirm
+    screens still waiting" guard were replaced by `summaryRows` and
+    `changeLabels` (`src/core/confirmScreen.js`), and `submitWorkout`
+    (`src/core/workout.js`) now takes the summary's targets as input.
