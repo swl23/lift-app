@@ -78,3 +78,42 @@ program afterward, which I'd probably forget to do.
 - **Consequences:** creating a reps exercise takes one more choice, including
   mid-workout. Raising an exercise's lowest weight doesn't rewrite existing
   targets; the floor applies to the next change.
+
+## Amendment: confirm at Finish (2026-12-05)
+
+- **Context:** Phase 3 style work made logging one tap per set, with each
+  further tap taking off a rep (req 22). A confirm screen that opens as soon as
+  the last set is logged would block tapping that set down, and it interrupts
+  the workout at the moment I'm least interested in planning.
+- **Decision:** the confirm step moves to one summary screen that "Finish
+  workout" opens (req 15, 23–26). In a program workout it lists every planned
+  exercise, unfinished ones included, each with next time's target and each
+  editable with the same − and + rows and typing. A changed target reads as the
+  new value plus its change ("9 reps (+1)", "180 lb (+5)", "10 reps (reset)");
+  an unchanged one says "Stay." Unfinished exercises carry a tag that matches
+  the "N exercises unfinished" line at the top. "Submit workout" confirms every
+  listed target and submits in one step.
+- **Replaces:** the confirm screen after the last planned set, its OK button,
+  the screen coming back on Resume, and Finish showing unconfirmed screens
+  first. The pre-fill (rule if every set hit, same target otherwise), the
+  messages, the 2.5 lb and 1 rep steps, typing and the lowest weight all stay.
+- **Alternatives considered:** a confirm card under the set circles (keeps the
+  per-exercise moment, but crowds the workout screen); opening it when moving on
+  to the next exercise (there's no clear "moving on" moment when any exercise
+  can be opened); opening it after a short pause (surprising, and depends on
+  timing); folding unchanged rows into one line (less to scan, but hides what
+  stays).
+- **Consequences:**
+  - One decision screen after the workout, with every lift visible at once.
+  - Edits on the summary are kept only by submitting; going back or leaving the
+    app drops them. Resume always returns to the workout.
+  - Every listed lift's target is written to its track on submit, an unchanged
+    one included, so its `moved_at` updates too (014 now reads "most recently
+    moved" as "most recently in a submitted program workout").
+  - `confirmed_at`, `next_reps` and `next_weight_lb` are filled at submit, in
+    the same step.
+  - Core follow-up: `exercisesToConfirm` (`src/core/confirmScreen.js`) and the
+    "Confirm screens still waiting" guard in `submitWorkout`
+    (`src/core/workout.js`) were built for per-exercise confirms and need
+    reworking: the summary lists rows instead, and submit takes the confirmed
+    targets as input.
