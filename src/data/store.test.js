@@ -41,9 +41,11 @@
  *     exercise, A to Z ignoring case.
  *
  *   loadExercise(id) -> { exercise, is_logged, on_program }
- *     Where it fits: the exercise editor. is_logged: any workout has logged
- *     it, so its measurement type is locked (req 3). on_program: a track
- *     uses it, so it can't be deleted.
+ *     Where it fits: the exercise editor. is_logged: it has at least one
+ *     logged set, so its measurement type is locked (req 3, 017). A
+ *     workout row with no sets, such as one removed from today, doesn't
+ *     count. on_program: a track uses it, so it can't be deleted, and a type
+ *     change clears its targets (the editor can warn).
  *     Throws "not_found" for an unknown id.
  *
  *   createExercise(row) -> exercise
@@ -55,18 +57,22 @@
  *
  *   updateExercise(id, row) -> exercise
  *     Same row shape. Returns the saved exercise; id and created_at stay.
- *     A new measurement type is copied onto the exercise's tracks.
+ *     A new measurement type (017):
+ *       - is copied onto the exercise's tracks, clearing what the type
+ *         can't hold. To time: no rule, rep range, rep target or weight.
+ *         To reps: no seconds target (AMRAP at Bodyweight). To done:
+ *         neither.
+ *       - is copied onto its workout rows (none have sets, or it would be
+ *         locked), clearing any confirmed next reps and weight.
  *     Throws:
- *       "not_found"      unknown id
- *       "name_taken"     another exercise has that name (its own is fine)
- *       "type_locked"    the type changed and the exercise is logged (req 3)
- *       "type_conflict"  the type changed and a track's values don't fit the
- *                        new type (a reps track with a rep target or weight
- *                        can't become timed), as the database refuses
+ *       "not_found"    unknown id
+ *       "name_taken"   another exercise has that name (its own is fine)
+ *       "type_locked"  the type changed and the exercise has logged sets
  *
  *   deleteExercise(id)
- *     Throws "not_found" for an unknown id, and "in_use" when it's logged or
- *     on a program (010).
+ *     Deletes its workout rows too; they have no sets, or it would be
+ *     refused (017). Throws "not_found" for an unknown id, and "in_use"
+ *     when it has logged sets or is on a program (010).
  *
  * Choices:
  *   - The store refuses only what the database will; core checks the rest.
@@ -142,6 +148,35 @@ function markLogged(exerciseId) {
     seconds: null,
     done: null,
     logged_at: "2026-11-17T18:10:00Z",
+  });
+  localStorage.setItem(DATA_KEY, JSON.stringify(tables));
+}
+
+// Pretends the exercise was planned, confirmed at 8 reps and 25 lb, then
+// removed from today in a submitted program workout (req 28): a workout row
+// with removed_at and no sets. The confirmed target is left in on purpose,
+// to check a type change clears it. Not logged (017).
+function markRemovedFromToday(exerciseId) {
+  const tables = savedTables();
+  tables.workouts.push({
+    id: "w2",
+    kind: "program",
+    status: "submitted",
+    day_id: "day-upper-1",
+    started_at: "2026-11-18T18:00:00Z",
+    submitted_at: "2026-11-18T19:00:00Z",
+  });
+  tables.workout_exercises.push({
+    id: "we2",
+    workout_id: "w2",
+    exercise_id: exerciseId,
+    measurement_type: "reps",
+    slot_id: null,
+    position: 1,
+    next_reps: 8,
+    next_weight_lb: 25,
+    confirmed_at: null,
+    removed_at: "2026-11-18T18:05:00Z",
   });
   localStorage.setItem(DATA_KEY, JSON.stringify(tables));
 }
@@ -351,6 +386,12 @@ describe("loadExercise", () => {
     expect((await loadExercise("ex-hack-squat")).is_logged).toBe(true);
   });
 
+  test("one removed from today with no sets isn't logged", async () => {
+    await listExercises(); // seed
+    markRemovedFromToday("ex-hack-squat");
+    expect((await loadExercise("ex-hack-squat")).is_logged).toBe(false);
+  });
+
   test("throws for an unknown id", async () => {
     await expectStoreError(loadExercise("nope"), "not_found");
   });
@@ -450,31 +491,117 @@ describe("updateExercise", () => {
     expect(updated.name).toBe("Goblet");
   });
 
-  test("refuses a type its tracks can't hold, and saves nothing", async () => {
-    // Hack squat's track has a rep target and weight, so it can't be timed.
+  test("reps to time: the track keeps only what a timed track can hold", async () => {
+    // Hack squat: double progression 6-8, 8 reps at 100 lb.
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat hold",
+      measurement_type: "time",
+      lowest_weight_lb: null,
+    });
+    const track = savedTables().tracks.find(
+      (each) => each.id === "track-hack-squat",
+    );
+    expect(track).toMatchObject({
+      measurement_type: "time",
+      rule: "none",
+      rep_min: null,
+      rep_max: null,
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: null,
+      increment_lb: 5,
+    });
+  });
+
+  test("time to reps: the seconds target goes, leaving AMRAP at Bodyweight", async () => {
+    // Hack squat, first made timed with a 45 s target on its track.
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat",
+      measurement_type: "time",
+      lowest_weight_lb: null,
+    });
+    const tables = savedTables();
+    tables.tracks.find(
+      (each) => each.id === "track-hack-squat",
+    ).target_seconds = 45;
+    localStorage.setItem(DATA_KEY, JSON.stringify(tables));
+
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat",
+      measurement_type: "reps",
+      lowest_weight_lb: 5,
+    });
+    const track = savedTables().tracks.find(
+      (each) => each.id === "track-hack-squat",
+    );
+    expect(track).toMatchObject({
+      measurement_type: "reps",
+      rule: "none",
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: null,
+    });
+  });
+
+  test("a track shared by two days changes once for both", async () => {
+    // Lateral raise machine is on Upper 1 and Upper 2 with one track.
+    await updateExercise("ex-lateral-raise-machine", {
+      name: "Lateral raise machine",
+      measurement_type: "done",
+      lowest_weight_lb: null,
+    });
+    const tracks = savedTables().tracks.filter(
+      (each) => each.exercise_id === "ex-lateral-raise-machine",
+    );
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0]).toMatchObject({
+      measurement_type: "done",
+      rule: "none",
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: null,
+    });
+  });
+
+  test("one removed from today with no sets can change type; its row follows", async () => {
+    await listExercises(); // seed
+    markRemovedFromToday("ex-hack-squat");
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat",
+      measurement_type: "time",
+      lowest_weight_lb: null,
+    });
+    const row = savedTables().workout_exercises.find(
+      (each) => each.id === "we2",
+    );
+    expect(row).toMatchObject({
+      measurement_type: "time",
+      next_reps: null,
+      next_weight_lb: null,
+    });
+  });
+
+  test("a refused type change saves nothing", async () => {
+    await listExercises(); // seed
+    markLogged("ex-hack-squat");
     await expectStoreError(
       updateExercise("ex-hack-squat", {
         name: "Hack squat hold",
         measurement_type: "time",
         lowest_weight_lb: null,
       }),
-      "type_conflict",
+      "type_locked",
     );
+    const track = savedTables().tracks.find(
+      (each) => each.id === "track-hack-squat",
+    );
+    expect(track.measurement_type).toBe("reps");
+    expect(track.target_reps).toBe(8);
     expect((await loadExercise("ex-hack-squat")).exercise.name).toBe(
       "Hack squat",
     );
   });
 
-  test("copies a new type onto tracks that fit it", async () => {
-    // Dips: AMRAP at Bodyweight with no rule, which also fits "time".
-    await updateExercise("ex-dips", {
-      name: "Dips",
-      measurement_type: "time",
-      lowest_weight_lb: null,
-    });
-    const track = savedTables().tracks.find((each) => each.id === "track-dips");
-    expect(track.measurement_type).toBe("time");
-  });
   test("throws for an unknown id", async () => {
     await expectStoreError(updateExercise("nope", goblet), "not_found");
   });
@@ -496,6 +623,17 @@ describe("deleteExercise", () => {
     const saved = await createExercise(goblet);
     markLogged(saved.id);
     await expectStoreError(deleteExercise(saved.id), "in_use");
+  });
+
+  test("deletes one removed from today with no sets, and its row", async () => {
+    const saved = await createExercise(goblet);
+    markRemovedFromToday(saved.id);
+    await deleteExercise(saved.id);
+    await expectStoreError(loadExercise(saved.id), "not_found");
+    const rows = savedTables().workout_exercises.filter(
+      (each) => each.exercise_id === saved.id,
+    );
+    expect(rows).toEqual([]);
   });
 
   test("throws for an unknown id", async () => {

@@ -31,11 +31,10 @@ const MESSAGES = {
   save_failed: "Couldn't save. Check your connection and try again.",
   not_found: "That item no longer exists.",
   name_taken: "You already have an exercise with that name.",
-  in_use: "This exercise is logged or on a program, so it can't be deleted.",
+  in_use:
+    "This exercise has logged sets or is on a program, so it can't be deleted.",
   type_locked:
     "This exercise has logged sets, so its measurement type can't change.",
-  type_conflict:
-    "A program's targets for this exercise don't fit that measurement type.",
 };
 
 // The error every store function throws. error.code is one of the keys in
@@ -178,29 +177,47 @@ function sameName(a, b) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+// The exercise's rows in workouts, and which of those have sets.
+function workoutRowsOf(tables, exerciseId) {
+  return tables.workout_exercises.filter(
+    (row) => row.exercise_id === exerciseId,
+  );
+}
+
+function hasSets(tables, workoutExerciseId) {
+  return tables.sets.some(
+    (set) => set.workout_exercise_id === workoutExerciseId,
+  );
+}
+
+// Logged means at least one logged set (req 3, 017). A workout row with no
+// sets, such as one removed from today, doesn't count.
 function isLogged(tables, exerciseId) {
-  return tables.workout_exercises.some((row) => row.exercise_id === exerciseId);
+  return workoutRowsOf(tables, exerciseId).some((row) =>
+    hasSets(tables, row.id),
+  );
 }
 
 function isOnProgram(tables, exerciseId) {
   return tables.tracks.some((track) => track.exercise_id === exerciseId);
 }
 
-// Whether a track's columns fit a measurement type (the database's check
-// on tracks). Timed and done tracks have no reps, weight or rep rule.
-function trackFits(track, type) {
-  const noReps =
-    track.target_reps === null &&
-    track.weight_lb === null &&
-    track.rep_min === null &&
-    track.rep_max === null &&
-    track.rule === "none";
-  if (type === "reps") {
-    return track.target_seconds === null;
-  } else if (type === "time") {
-    return noReps;
-  } else {
-    return noReps && track.target_seconds === null;
+// Moves a track to a new measurement type, clearing the columns that type
+// can't hold (the database's check on tracks, 017):
+//   reps: no seconds target, so a timed track becomes AMRAP at Bodyweight.
+//   time: no reps, weight, rep range or rule; the seconds target stays.
+//   done: nothing but the type.
+function moveTrackToType(track, type) {
+  track.measurement_type = type;
+  if (type === "reps" || type === "done") {
+    track.target_seconds = null;
+  }
+  if (type === "time" || type === "done") {
+    track.rule = "none";
+    track.rep_min = null;
+    track.rep_max = null;
+    track.target_reps = null;
+    track.weight_lb = null;
   }
 }
 
@@ -244,8 +261,10 @@ async function createExercise(row) {
   });
 }
 
-// Same row shape as createExercise. A new measurement type is copied to the
-// exercise's tracks, as the database does. Returns the saved exercise.
+// Same row shape as createExercise. A new type is refused once the exercise
+// has logged sets. Otherwise its tracks follow and lose the targets that
+// don't fit, and its set-less workout rows follow and lose any confirmed
+// next target (017). Returns the saved exercise.
 async function updateExercise(id, row) {
   return write((tables) => {
     const exercise = findOrFail(tables.exercises, id);
@@ -260,12 +279,13 @@ async function updateExercise(id, row) {
       if (isLogged(tables, id)) {
         throw new StoreError("type_locked");
       }
-      const tracks = tables.tracks.filter((track) => track.exercise_id === id);
-      if (!tracks.every((track) => trackFits(track, row.measurement_type))) {
-        throw new StoreError("type_conflict");
-      }
-      tracks.forEach((track) => {
-        track.measurement_type = row.measurement_type;
+      tables.tracks
+        .filter((track) => track.exercise_id === id)
+        .forEach((track) => moveTrackToType(track, row.measurement_type));
+      workoutRowsOf(tables, id).forEach((workoutRow) => {
+        workoutRow.measurement_type = row.measurement_type;
+        workoutRow.next_reps = null;
+        workoutRow.next_weight_lb = null;
       });
     }
 
@@ -276,13 +296,17 @@ async function updateExercise(id, row) {
   });
 }
 
-// Refused once the exercise is logged or on a program (req 1, 010).
+// Refused once the exercise has logged sets or is on a program (req 1,
+// 010). Its workout rows with no sets are deleted with it (017).
 async function deleteExercise(id) {
   return write((tables) => {
     findOrFail(tables.exercises, id);
     if (isLogged(tables, id) || isOnProgram(tables, id)) {
       throw new StoreError("in_use");
     }
+    tables.workout_exercises = tables.workout_exercises.filter(
+      (row) => row.exercise_id !== id,
+    );
     tables.exercises = tables.exercises.filter((each) => each.id !== id);
   });
 }

@@ -40,7 +40,7 @@ A movement you define once and use in any program or freeform workout.
 | ------------------ | --------------------------------------------- |
 | `id`, `user_id`    |                                               |
 | `name`             | Unique per user, ignoring case and spaces     |
-| `measurement_type` | `reps`, `time` or `done`. Locked once logged  |
+| `measurement_type` | `reps`, `time` or `done`. Locked by a set     |
 | `lowest_weight_lb` | Reps only. Targets' floor. Empty = Bodyweight |
 | `created_at`       |                                               |
 
@@ -123,7 +123,7 @@ One exercise inside one workout.
 | `id`, `user_id`    |                                                      |
 | `workout_id`       |                                                      |
 | `exercise_id`      | Always filled. History is read by exercise (010)     |
-| `measurement_type` | Copy of the exercise's type. Locks it once logged    |
+| `measurement_type` | Copy of the exercise's type. Follows it until a set  |
 | `slot_id`          | Empty for freeform, added for today, or slot deleted |
 | `position`         | Order within the workout, unique in the workout      |
 | `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)    |
@@ -168,14 +168,14 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - A next day from another program.
 - A second active program, or a second open workout.
 - Duplicate exercise names, duplicate positions, duplicate set numbers.
-- Changing an exercise's measurement type once it's logged (req 3). Before that,
-  its tracks follow the change.
+- Changing an exercise's measurement type once it has a logged set (req 3, 017).
+  Before that, its tracks and workout exercises follow the change.
 - Columns that don't fit the measurement type, on exercises, tracks and sets.
 - Double progression without a rep range and target.
 - Single progression without a target, or with a rep range.
 - A freeform workout with a day; a submitted time on an open workout.
 - A confirmed target on an exercise removed from today.
-- Deleting an exercise that has logs or is on a program.
+- Deleting an exercise that has workout exercises or is on a program.
 - Deleting a track a slot still uses.
 
 ### The app is responsible for (Phase 2 tests)
@@ -212,7 +212,7 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 | Day      | Deletes its slots. Workouts that ran it get an empty `day_id`; a program whose next day it was gets an empty `next_day_id` |
 | Slot     | Logged exercises from it get an empty `slot_id`                                                                            |
 | Track    | Refused while a slot uses it                                                                                               |
-| Exercise | Refused while it has logs or tracks                                                                                        |
+| Exercise | Refused while it has logged sets or tracks. The app deletes its workout exercises with no sets first (017)                 |
 | Workout  | Deletes its workout exercises and sets (Discard)                                                                           |
 | Account  | Deletes everything the user owns                                                                                           |
 
@@ -224,8 +224,11 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
   Position uniqueness is checked at commit, so swapping two positions works.
 - **Switching the active program:** clear the old one first, then set the new
   one, in one transaction. The one-active rule is checked row by row.
-- **Changing an exercise's type before it's logged:** clear the track targets
-  that don't fit the new type in the same transaction.
+- **Changing an exercise's type before it has a logged set:** in the same
+  transaction, clear the track targets that don't fit the new type, and any
+  confirmed next target on its workout exercises (017).
+- **Deleting an exercise:** delete its workout exercises that have no sets in
+  the same transaction (017).
 
 ## Phase 4 notes
 
