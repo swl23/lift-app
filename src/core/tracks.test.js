@@ -158,7 +158,7 @@
  *     refuses a set count below 1.
  */
 
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import { newTrackValues, trackErrors, trackRow } from "./tracks.js";
 

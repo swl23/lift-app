@@ -131,7 +131,7 @@
  *     step 6b. Here the track already exists.
  */
 
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import {
   todayList,

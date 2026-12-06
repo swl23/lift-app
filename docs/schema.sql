@@ -156,9 +156,10 @@ create table workout_exercises (
     references workouts (id, user_id) on delete cascade,
   foreign key (exercise_id, user_id) references exercises (id, user_id)
     deferrable initially deferred,
-  -- No update action: an exercise's type is locked once it's logged (req 3).
+  -- Follows its exercise's type. Sets don't (no update action on theirs),
+  -- so one logged set locks the type (req 3, 017).
   foreign key (exercise_id, measurement_type)
-    references exercises (id, measurement_type)
+    references exercises (id, measurement_type) on update cascade
     deferrable initially deferred,
   foreign key (slot_id, exercise_id)
     references slots (id, exercise_id) on delete set null (slot_id),

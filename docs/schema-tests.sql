@@ -62,6 +62,8 @@ end $$;
 \set we3    '''90000000-0000-0000-0000-000000000003'''
 \set we4    '''90000000-0000-0000-0000-000000000004'''
 \set we5    '''90000000-0000-0000-0000-000000000005'''
+\set we6    '''90000000-0000-0000-0000-000000000006'''
+\set hold   '''e0000000-0000-0000-0000-000000000005'''
 
 insert into users values (:me, 'me@example.com'),
                          (:friend, 'friend@example.com');
@@ -254,6 +256,28 @@ select must_equal((select count(*)::text from workout_exercises
 select must_fail(format($$update workout_exercises set next_reps = 8,
   confirmed_at = now() where id = %L$$, :we5),
   'confirmed target on an exercise removed from today');
+
+-- An exercise with a workout row but no logged sets isn't locked (017).
+-- Hold is added for today as timed, then removed before any set.
+insert into exercises (id, user_id, name, measurement_type) values
+  (:hold, :me, 'Hold', 'time');
+insert into workout_exercises (id, user_id, workout_id, exercise_id,
+                               measurement_type, position, removed_at) values
+  (:we6, :me, :w1, :hold, 'time', 5, now());
+update exercises set measurement_type = 'reps' where id = :hold;
+select must_equal((select measurement_type from workout_exercises
+  where id = :we6), 'reps',
+  'exercise with no logged sets changes type and its workout row follows');
+select must_fail(format($$delete from exercises where id = %L$$, :hold),
+  'delete an exercise while a workout row still uses it');
+-- The app deletes its set-less rows first, in the same transaction.
+begin;
+delete from workout_exercises we where we.exercise_id = :hold
+  and not exists (select 1 from sets s where s.workout_exercise_id = we.id);
+delete from exercises where id = :hold;
+commit;
+select must_equal((select count(*)::text from exercises where id = :hold),
+  '0', 'delete an exercise after deleting its set-less workout rows');
 
 -- Confirm screen: OK with 7 @ 110, then submit.
 update workout_exercises set next_reps = 7, next_weight_lb = 110,
