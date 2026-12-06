@@ -31,10 +31,23 @@ Requirements, data model and core logic are done. Next up: React screens.
 ## Tech
 
 - JavaScript
-- Tests: Node's built-in `node:test`
-- React (planned)
+- React, built and served with Vite
+- Styling: Tailwind CSS
+- Tests: Vitest and React Testing Library
 - Database: PostgreSQL 15+ (see decision 011); host not yet chosen
 - Hosting: not yet chosen
+
+## Running it
+
+Needs Node 24.
+
+```sh
+npm install
+npm run dev    # prints a Local and a Network address
+npm test       # every test once (npm run test:watch to rerun on save)
+```
+
+To try it on a phone, join the same Wi-Fi and open the Network address.
 
 ## Project notes
 

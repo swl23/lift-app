@@ -25,7 +25,7 @@
  *   - Pure functions: inputs are never changed.
  */
 
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import { getSuggestedDay, getNextDayId } from "./nextDay.js";
 

@@ -1,0 +1,164 @@
+/*
+ * The app's one stylesheet: fonts, theme colors, and a few base rules.
+ * docs/style.md is the source for every value here.
+ */
+
+@import "tailwindcss";
+
+/* ---------- Fonts (self-hosted, docs/style.md "Type") ---------- */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/Inter-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 200 900;
+  /* Mona Sans has a width axis; font-heading below uses 112%. */
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("/fonts/MonaSans-latin.woff2") format("woff2");
+}
+
+/* ---------- Theme colors ---------- */
+
+/*
+ * Each color is a CSS variable, set once per theme. Screens never use a hex
+ * value: they use Tailwind names like bg-bg or text-muted, which point here.
+ *
+ * Which theme shows:
+ *   - <html class="dark"> or <html class="light">: the user tapped the theme
+ *     icon (src/theme.js saves the choice; index.html applies it on load).
+ *   - Neither class: follow the phone's setting (the media query below).
+ */
+:root,
+.dark {
+  --bg: #0a0a0b;
+  --surf: #151517;
+  --surf2: #1e1e21;
+  --line: #2a2a2e;
+  --dim: #5a5a61;
+  --muted: #9c9ca4;
+  --ink: #f4f4f5;
+  --a0: #6ef2c8;
+  --a1: #7aa7ff;
+  --miss: #ffb45c;
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #f7f7f5;
+  --surf: #ffffff;
+  --surf2: #eeeeec;
+  --line: #dededb;
+  --dim: #a9a9a4;
+  --muted: #5e5e64;
+  --ink: #0b0b0c;
+  --a0: #0fa97a;
+  --a1: #3b6fe0;
+  --miss: #a85e00;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not(.dark) {
+    --bg: #f7f7f5;
+    --surf: #ffffff;
+    --surf2: #eeeeec;
+    --line: #dededb;
+    --dim: #a9a9a4;
+    --muted: #5e5e64;
+    --ink: #0b0b0c;
+    --a0: #0fa97a;
+    --a1: #3b6fe0;
+    --miss: #a85e00;
+    color-scheme: light;
+  }
+}
+
+/*
+ * Tailwind names for the variables above. "inline" makes each utility use
+ * the variable directly (bg-surf -> background-color: var(--surf)), so it
+ * changes with the theme.
+ *
+ * --color-*: initial removes Tailwind's built-in palette (red-500, slate-200,
+ * ...), so only these colors exist. Use transparent and current as usual.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surf: var(--surf);
+  --color-surf2: var(--surf2);
+  --color-line: var(--line);
+  --color-dim: var(--dim);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-a0: var(--a0);
+  --color-a1: var(--a1);
+  --color-miss: var(--miss);
+  /* The tap ring around a set: the gradient start at 40% opacity. */
+  --color-glow: color-mix(in srgb, var(--a0) 40%, transparent);
+
+  /* Body text everywhere unless a component says otherwise. */
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  /* Motion curves (docs/style.md "Motion"): ease-out-soft is the standard,
+     ease-pop overshoots slightly for things that pop in. */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+/* Headings, exercise names and big numbers: class="font-heading". */
+@utility font-heading {
+  font-family: "Mona Sans", system-ui, sans-serif;
+  font-stretch: 112%;
+}
+
+/* ---------- Base rules ---------- */
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    /* Stop iOS from enlarging text when the phone turns sideways. */
+    -webkit-text-size-adjust: 100%;
+    /* No grey flash on tap; every tap gets our own feedback instead. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    /* Digits all the same width, so numbers don't shift as they change. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Theme switch: background and text fade over 300ms. */
+  html,
+  body {
+    transition:
+      background-color 300ms var(--ease-out-soft),
+      color 300ms var(--ease-out-soft);
+  }
+
+  /* The accent focus outline for keyboards and typed fields. */
+  :focus-visible {
+    outline: 2px solid var(--a0);
+    outline-offset: 2px;
+  }
+
+  /* If the phone asks for less motion, turn every animation off. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
