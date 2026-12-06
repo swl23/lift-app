@@ -1,7 +1,8 @@
 # Requirements (v1)
 
-Status: complete, updated through record 014. Describes what v1 must do, not how
-it's built. The data model (`data-model.md`) satisfies everything here.
+Status: complete, updated through record 014 and the 009 amendment of 2026-12-05
+(confirm at Finish). Describes what v1 must do, not how it's built. The data
+model (`data-model.md`) satisfies everything here.
 
 Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 
@@ -113,11 +114,13 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     day of the active program instead. Next day then becomes the day after the
     one they ran.
 15. The user ends a workout with "Finish workout." For every kind of workout,
-    the app first shows a screen asking the user to confirm, then submits. If
-    any planned sets are unlogged, that screen also says so ("End workout? N
-    exercises unfinished"). An exercise is unfinished when it has fewer sets
-    logged than planned, including none. Unlogged sets count as skipped, and
-    missed reps and missed sets still count.
+    the app first shows a summary screen. The user submits from there ("Submit
+    workout") or goes back to the workout. If any planned sets are unlogged, the
+    summary says so at the top ("N exercises unfinished") and tags each
+    unfinished exercise. An exercise is unfinished when it has fewer sets logged
+    than planned, including none. Unlogged sets count as skipped, and missed
+    reps and missed sets still count. In a program workout the summary also
+    shows next time's targets (23).
 16. Submitting a workout from the active program moves that program's next day
     forward.
 17. There's no pause or save button. Logged sets are already saved (22), so
@@ -127,7 +130,7 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     - **Resume:** pick up at the first unfinished exercise (15). A freeform
       workout has no plan, so it picks up at the last exercise with a logged
       set.
-    - **Finish:** submit the workout, as in 15.
+    - **Finish:** open the summary, as in 15.
     - **Discard:** after the user confirms ("Delete this workout and its N
       sets?"), delete the workout and all its logs. The next day doesn't change,
       so the same day is suggested again.
@@ -152,27 +155,42 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     track.
 21. Off-program workouts follow the same rules as any other workout: they start
     with the first logged set, can be left open and resumed (17), and end with
-    Finish or Discard. Finishing a freeform workout asks the user to confirm, as
-    in 15, without the unlogged-sets message, since nothing is planned.
+    Finish or Discard. Finishing a freeform workout shows the summary, as in 15,
+    without the unfinished message, since nothing is planned.
 
 ## Logging and progression
 
-22. The user logs a set by entering its actual values and confirming it. Each
-    confirmed set is saved right away and shows a small saved mark. If a save
-    fails, the app shows an error and lets the user retry (002). Values entered
-    but not confirmed aren't saved and are lost if the page reloads.
-23. When the last planned set of an exercise in a program workout is logged, the
-    app shows a confirm screen with next time's target. If every set hit its
-    target, the suggestion follows the track's rule. Otherwise it's the same
-    target again. A short message says which ("Nice, you did all your sets.
-    Confirm progression for next time." or "You didn't complete all your sets.
-    Try this again next time."), and any values that changed are briefly
-    highlighted. Timed and done exercises have no confirm screen in v1. A set
-    hits its target when its reps and weight are at least the target; an empty
-    target (AMRAP or bodyweight) accepts any value.
-24. The confirm screen has a weight row and a reps row, each with − and +
-    buttons, and an OK button. The user can change either value before tapping
-    OK (see 009):
+22. The user logs a set by tapping it (`docs/style.md` shows how it looks):
+    - **Reps:** the first tap logs the set as planned, at the target reps and
+      weight. Each further tap takes off one rep, and a tap at 0 reps clears the
+      set. AMRAP: each tap adds one rep, starting from 0.
+    - **Time:** with a target, the first tap logs the target time and a second
+      tap opens a time entry for the actual time. With no target (until
+      failure), the first tap opens the time entry.
+    - **Done:** the first tap marks the set done, the second not done, the third
+      clears it.
+    - **Long press:** opens an editor for that set alone, with weight and reps
+      (or time), each with − and + buttons and typed entry (a decimal keypad for
+      weight), plus Clear set. A weight changed here applies to that set only.
+
+    Each change is saved right away and shows a small saved mark. If a save
+    fails, the app shows an error and lets the user retry (002). Values typed in
+    the editor but not saved are lost if the page reloads.
+
+23. In a program workout, the summary (15) lists every planned exercise,
+    unfinished ones included, with next time's target. If every set of a reps
+    exercise hit its target, the suggestion follows the track's rule. Otherwise,
+    including when the exercise is unfinished, it's the same target again. A
+    short message says which ("Nice, you did all your sets. Confirm progression
+    for next time." or "You didn't complete all your sets. Try this again next
+    time."). A changed value shows as the new value with its change ("9 reps
+    (+1)", "180 lb (+5)", "10 reps (reset)") and is briefly highlighted; an
+    unchanged target says "Stay." Timed and done exercises are listed without a
+    target in v1. A set hits its target when its reps and weight are at least
+    the target; an empty target (AMRAP or bodyweight) accepts any value.
+24. Tapping a reps exercise on the summary opens a weight row and a reps row,
+    each with − and + buttons. The user can change either value before
+    submitting (see 009):
     - Tapping either value lets the user type one, on a number keypad (decimal
       for weight). The buttons change it by 2.5 lb or 1 rep from whatever it is
       now.
@@ -182,12 +200,13 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     - Reps go from 1 to 200, regardless of the rep range.
     - AMRAP lifts show only the weight row.
     - The set count isn't on this screen. It's changed in the program editor.
-25. Tapping OK saves the values with the open workout. They're written to the
-    track only when the workout is submitted. Discarding a workout never changes
-    a track.
-26. An exercise with all its sets logged can't stay unconfirmed. If the user
-    leaves before tapping OK, the screen comes back on Resume, and Finish
-    workout shows it before submitting.
+25. Submitting the summary saves every listed target with the workout and writes
+    it to its track in the same step. Changes made on the summary are kept only
+    by submitting: going back to the workout or leaving the app drops them.
+    Discarding a workout never changes a track.
+26. There's no separate confirm step to skip or come back to. Targets are
+    confirmed only by submitting the summary, so Resume always returns to the
+    workout itself (17).
 27. Only workouts run from the active program move tracks.
 
 ## Changing a workout's exercises
@@ -211,8 +230,8 @@ for today only, or for the program from then on (012).
 29. The user can add an exercise, picking one or creating one (as in 19), and
     choose:
     - **Add for today:** logged as in freeform, with no targets or planned sets.
-      It's never unfinished, has no confirm screen, and never moves a track.
-      Offered in program and off-program-day workouts.
+      It's never unfinished, has no target on the summary, and never moves a
+      track. Offered in program and off-program-day workouts.
     - **Add to program day:** add it to the day as a slot, using the program
       editor's form, pre-filled as in 8. From then on it's a planned exercise
       like any other. Offered only in a workout run from the active program.

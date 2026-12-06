@@ -128,7 +128,7 @@ One exercise inside one workout.
 | `position`         | Order within the workout, unique in the workout      |
 | `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)    |
 | `next_weight_lb`   | Confirmed next weight, above 0. Empty = bodyweight   |
-| `confirmed_at`     | When OK was tapped. Empty = not confirmed yet        |
+| `confirmed_at`     | Set when the summary is submitted (009). Else empty  |
 | `removed_at`       | Removed from today (req 28). Empty = still on        |
 
 When `slot_id` is filled, `exercise_id` must match the slot's exercise.
@@ -185,7 +185,7 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - Deleting a track in the same step as its last slot (010).
 - A logged slot being on the workout's day.
 - Starting a `program` or `off_program_day` workout with its day filled.
-- Requiring OK on the confirm screen before submitting (req 26).
+- Confirming every listed target in the same step as submitting (req 25, 26).
 - Blocking edits to the active program, and to the program the open workout's
   day comes from, while a workout is open (req 18), except adding or deleting an
   exercise on the day being run, and only in a `program` workout (req 28, 29).

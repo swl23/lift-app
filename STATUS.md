@@ -8,7 +8,7 @@ changes status.
 
 ## Phase
 
-Phase 3: React screens. Not started; kickoff discussion is next.
+Phase 3: React screens. Kickoff and style direction done; setup is next.
 
 Phase 2 is done (2026-12-05): core logic in `src/core/`, 350 tests. Its kickoff
 notes and step list are kept below for reference.
@@ -46,11 +46,20 @@ Order:
 
 ## Next step
 
-Phase 3 style vision, in its own chat: turn my vision into a design direction
-(colors, type, spacing, touch targets, light/dark, shared component looks) and
-record it in `docs/style.md`. Then setup (Claude): Vite, React, Vitest, Testing
-Library, Tailwind, the fake store and shared components. Then the first screen:
-exercise list and editor.
+Setup (Claude): Vite, React, Vitest, Testing Library, Tailwind, the fake store,
+shared components, and the self-hosted font files in `public/fonts/`. Then the
+first screen: exercise list and editor.
+
+Font picked 2026-12-05: Mona Sans at 112% width for headings, Inter for body,
+both self-hosted (`docs/style.md`, Type). Chosen from five Google Fonts pairs on
+a comparison canvas, to avoid licensing issues with commercial fonts.
+
+Style direction done 2026-12-05: `docs/style.md` records it (monochrome, Aurora
+accent used sparingly, dark first, layout C workout screen, motion rules), with
+an interactive mockup on a canvas artifact. Along the way, record 009 was
+amended: progression confirms move to one summary screen at Finish (req 15,
+21–26 rewritten; req 22 now describes tap-to-log). Rest timer and last-workout
+hints went to `docs/later.md`.
 
 Phase 3 kickoff done 2026-12-05: record 015 sets the stack (Vite, React, Vitest,
 Tailwind, `useState` navigation, async fake store with a simulated delay) and
@@ -93,19 +102,27 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 - `docs/schema.sql`, `docs/schema-tests.sql`: exact Postgres schema and its
   use-case tests. Needs PostgreSQL 15+. Local install: Homebrew `postgresql@16`,
   keg-only, so binaries are in `/opt/homebrew/opt/postgresql@16/bin`.
-- `docs/decisions/`: records 001–015. Latest: 015, the Phase 3 stack and who
-  writes what. 014, new tracks pre-fill from a moved track, then logged sets,
-  then an unmoved track. 013, the active program is optional (deleting it leaves
-  none active; req 11 and 18 updated). 012, program days are editable defaults
-  (add and remove exercises mid-workout); 010 amended to match. 006 amended
-  2026-11-17 to add single progression; 009 amended 2026-11-17 to add typed
-  values and lowest weight.
+- `docs/style.md`: the visual direction for Phase 3 (colors, type, shapes,
+  shared pieces, motion), plus the mockup link.
+- `docs/decisions/`: records 001–015. Latest: 009 amended 2026-12-05, confirm at
+  Finish (one summary screen). 015, the Phase 3 stack and who writes what. 014,
+  new tracks pre-fill from a moved track, then logged sets, then an unmoved
+  track. 013, the active program is optional (deleting it leaves none active;
+  req 11 and 18 updated). 012, program days are editable defaults (add and
+  remove exercises mid-workout); 010 amended to match. 006 amended 2026-11-17 to
+  add single progression; 009 amended 2026-11-17 to add typed values and lowest
+  weight.
 - `docs/later.md`: deferred features (offline sync, tags, timed progression,
   progress charts, TypeScript, hiding exercises).
 - `examples/current-program.md`: my 4-day split, used as example data only.
 - The "Lift App Data Model" artifact is the interactive ERD.
 
 ## Open items
+
+- Core follow-up from the 009 amendment: `exercisesToConfirm` and the "Confirm
+  screens still waiting" guard in `submitWorkout` assume per-exercise confirms.
+  Rework them (summary rows; submit takes the confirmed targets) before the
+  workout screen is built. Claude writes the tests first, as usual.
 
 - Screen folders: proposed `src/screens/<ScreenName>/` (component, test
   together), keeping `src/core/` as is. Confirm at setup.

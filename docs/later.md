@@ -56,3 +56,13 @@ An exercise with logged sets can't be deleted, so its history keeps its name.
 Over time the exercise list could fill with movements no longer used. A "hide"
 option would keep the history but drop the exercise from pickers. It would also
 free its name for reuse.
+
+## Rest timer
+
+A timer between sets. Left out of v1 on purpose: the workout screen stays about
+the set in front of you, with nothing counting down or asking for attention.
+
+## Last-workout hints
+
+Show what you did last time beside today's target (e.g. "last time: 185 × 8").
+Left out of v1 for the same reason: the workout screen shows only today.
