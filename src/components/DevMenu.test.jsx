@@ -7,8 +7,8 @@
  *   - "Fail next save": arms failNextSave and then reads "Next save will
  *     fail" (disabled). Opening the panel again after the failure has
  *     happened shows "Fail next save" again (isFailNextArmed).
- *   - "Reset to my split" and "Empty data": replace the data, then reload
- *     the page so screens read it fresh. If that fails, the error message
+ *   - "Reset to my split", "Empty data" and "Mockup workout": replace the
+ *     data, then reload the page so screens read it fresh. If that fails, the error message
  *     shows in the panel (role "alert"), nothing reloads, and the buttons
  *     work again.
  * App only renders it in development (import.meta.env.DEV).
@@ -120,5 +120,13 @@ describe("DevMenu", () => {
     await user.click(screen.getByRole("button", { name: "Reset to my split" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(await listExercises()).toHaveLength(21);
+  });
+
+  test("mockup workout loads the mockup's data and reloads", async () => {
+    const user = await openMenu();
+    await user.click(screen.getByRole("button", { name: "Mockup workout" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    // The split's 21 lifts plus the mockup's Dead hang and Plank.
+    expect(await listExercises()).toHaveLength(23);
   });
 });

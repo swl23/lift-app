@@ -4,6 +4,7 @@ import {
   failNextSave,
   getDelay,
   isFailNextArmed,
+  loadMockupWorkout,
   resetData,
   setDelay,
 } from "../data/store.js";
@@ -19,8 +20,10 @@ const DELAYS = [0, 400, 2000];
  *   - Fail next save: the next write fails, to try the retry path. The
  *     label is read from the store each time the panel opens, so it resets
  *     once the failure has happened.
- *   - Reset to my split / Empty data: replace the data, then reload. If that
- *     fails, the panel says why and the buttons work again.
+ *   - Reset to my split / Empty data / Mockup workout: replace the data,
+ *     then reload. If that fails, the panel says why and the buttons work
+ *     again. Mockup workout opens the style mockup's Lower 1 workout, part
+ *     logged, to compare a screen with the mockup (docs/style.md).
  */
 function DevMenu() {
   const [open, setOpen] = useState(false);
@@ -99,7 +102,7 @@ function DevMenu() {
             {failArmed ? "Next save will fail" : "Fail next save"}
           </button>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => replaceData(resetData)}
@@ -115,6 +118,14 @@ function DevMenu() {
               className={button}
             >
               Empty data
+            </button>
+            <button
+              type="button"
+              onClick={() => replaceData(loadMockupWorkout)}
+              disabled={busy}
+              className={button}
+            >
+              Mockup workout
             </button>
           </div>
 
