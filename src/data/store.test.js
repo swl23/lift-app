@@ -35,6 +35,22 @@
  *   resetData()   back to the seeded split.
  *   emptyData()   every table empty: the first-run empty state.
  *
+ *   loadMockupWorkout()
+ *     Where it fits: the dev menu, to compare a screen with the style
+ *     mockup (docs/style.md). The seeded split, plus:
+ *       - two timed lifts at the end of Lower 1, two sets each: Dead hang
+ *         (45 s target) and Plank (no target: as long as you can). 23
+ *         exercises in all.
+ *       - Lower 1 as the program's next day, and an open program workout
+ *         on it.
+ *       - logged sets, each carrying its track's target:
+ *           Hack squat        8 at 100, 7 at 100, 5 at 90 lb (all 3 done)
+ *           Seated leg curl   8 at 90 lb (1 of 3)
+ *           Hip thrust        3 × 7 at 120 lb
+ *           Hip abduction     3 × 12 at 175 lb
+ *         Nothing else logged. Only those four lifts have workout rows,
+ *         each at its slot's position.
+ *
  * EXERCISES (req 1–3)
  *   listExercises() -> [exercise]
  *     Where it fits: the exercise list and the exercise pickers. Every
@@ -89,6 +105,7 @@ import {
   isFailNextArmed,
   resetData,
   emptyData,
+  loadMockupWorkout,
   listExercises,
   loadExercise,
   createExercise,
@@ -322,6 +339,105 @@ describe("dev tools", () => {
     expect(savedTables().programs).toEqual([]);
     await resetData();
     expect(await listExercises()).toHaveLength(21);
+  });
+});
+
+describe("loadMockupWorkout", () => {
+  test("adds Dead hang and Plank as timed lifts at the end of Lower 1", async () => {
+    await loadMockupWorkout();
+    expect(await listExercises()).toHaveLength(23);
+    const tables = savedTables();
+    const lower1 = tables.slots
+      .filter((slot) => slot.day_id === "day-lower-1")
+      .sort((a, b) => a.position - b.position);
+    expect(lower1.map((slot) => slot.exercise_id)).toEqual([
+      "ex-hack-squat",
+      "ex-seated-leg-curl",
+      "ex-smith-machine-hip-thrust",
+      "ex-seated-leg-extension",
+      "ex-hip-abduction",
+      "ex-seated-calf-raise",
+      "ex-dead-hang",
+      "ex-plank",
+    ]);
+    expect(lower1.slice(6).map((slot) => slot.set_count)).toEqual([2, 2]);
+    const track = (id) => tables.tracks.find((each) => each.id === id);
+    expect(track("track-dead-hang")).toMatchObject({
+      measurement_type: "time",
+      rule: "none",
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: 45,
+    });
+    expect(track("track-plank").target_seconds).toBe(null);
+  });
+
+  test("opens a Lower 1 workout, the program's next day", async () => {
+    await loadMockupWorkout();
+    const tables = savedTables();
+    expect(tables.programs[0].next_day_id).toBe("day-lower-1");
+    expect(tables.workouts).toEqual([
+      expect.objectContaining({
+        kind: "program",
+        status: "open",
+        day_id: "day-lower-1",
+        submitted_at: null,
+      }),
+    ]);
+  });
+
+  test("logs the mockup's sets, with their targets", async () => {
+    await loadMockupWorkout();
+    const tables = savedTables();
+    const logged = (exerciseId) => {
+      const row = tables.workout_exercises.find(
+        (each) => each.exercise_id === exerciseId,
+      );
+      return tables.sets
+        .filter((set) => set.workout_exercise_id === row.id)
+        .sort((a, b) => a.set_number - b.set_number)
+        .map((set) => [set.reps, set.weight_lb]);
+    };
+    expect(logged("ex-hack-squat")).toEqual([
+      [8, 100],
+      [7, 100],
+      [5, 90],
+    ]);
+    expect(logged("ex-seated-leg-curl")).toEqual([[8, 90]]);
+    expect(logged("ex-smith-machine-hip-thrust")).toEqual([
+      [7, 120],
+      [7, 120],
+      [7, 120],
+    ]);
+    expect(logged("ex-hip-abduction")).toEqual([
+      [12, 175],
+      [12, 175],
+      [12, 175],
+    ]);
+    expect(tables.sets).toHaveLength(10);
+    // Hack squat's target is 8 reps at 100 lb, so set 3 shows as lighter.
+    expect(tables.sets[2]).toMatchObject({
+      target_reps: 8,
+      target_weight_lb: 100,
+      target_seconds: null,
+    });
+  });
+
+  test("only logged lifts have workout rows, at their slot's position", async () => {
+    await loadMockupWorkout();
+    const rows = savedTables().workout_exercises;
+    expect(rows.map((row) => [row.exercise_id, row.position])).toEqual([
+      ["ex-hack-squat", 1],
+      ["ex-seated-leg-curl", 2],
+      ["ex-smith-machine-hip-thrust", 3],
+      ["ex-hip-abduction", 5],
+    ]);
+  });
+
+  test("a logged lift's type is locked, as in a real workout", async () => {
+    await loadMockupWorkout();
+    const { is_logged } = await loadExercise("ex-hack-squat");
+    expect(is_logged).toBe(true);
   });
 });
 

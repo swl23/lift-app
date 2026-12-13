@@ -18,7 +18,7 @@
  * Functions are added with the screen that needs them (016).
  */
 
-import { seedData } from "./seed.js";
+import { mockupData, seedData } from "./seed.js";
 
 // Bump the version if the tables' shape changes, so old data is replaced
 // with a fresh seed instead of breaking the app.
@@ -160,6 +160,13 @@ async function emptyData() {
     Object.keys(seedData()).map((table) => [table, []]),
   );
   writeTables(empty);
+}
+
+// My split with the style mockup's Lower 1 workout open and part logged,
+// to compare a screen with the mockup (docs/style.md).
+async function loadMockupWorkout() {
+  await wait();
+  writeTables(mockupData());
 }
 
 // ---------- Helpers ----------
@@ -319,6 +326,7 @@ export {
   isFailNextArmed,
   resetData,
   emptyData,
+  loadMockupWorkout,
   listExercises,
   loadExercise,
   createExercise,

@@ -140,4 +140,162 @@ function seedData(createdAt = new Date()) {
   return data;
 }
 
-export { seedData };
+// ---------- The mockup workout (Dev menu) ----------
+
+// Two timed lifts the mockup adds to Lower 1, to show how timed sets look:
+// [name, target seconds (null = as long as you can)]. Two sets each.
+const MOCKUP_TIMED = [
+  ["Dead hang", 45],
+  ["Plank", null],
+];
+
+// What the mockup has logged on Lower 1: [lift, sets as [reps, weight]].
+// Lifts not listed have nothing logged yet.
+const MOCKUP_LOGGED = [
+  // Set 2 missed a rep (amber dot); set 3 went lighter (accent dot).
+  [
+    "Hack squat",
+    [
+      [8, 100],
+      [7, 100],
+      [5, 90],
+    ],
+  ],
+  // One of three sets done: the exercise the mockup shows open.
+  ["Seated leg curl", [[8, 90]]],
+  [
+    "Smith machine hip thrust",
+    [
+      [7, 120],
+      [7, 120],
+      [7, 120],
+    ],
+  ],
+  [
+    "Hip abduction",
+    [
+      [12, 175],
+      [12, 175],
+      [12, 175],
+    ],
+  ],
+];
+
+const MINUTE_MS = 60 * 1000;
+
+// The style mockup's starting point (docs/style.md), so a screen can be
+// compared with the mockup side by side: my split, plus the two timed lifts
+// on Lower 1, and an open Lower 1 workout started 30 minutes before `now`
+// with the sets above logged two minutes apart.
+function mockupData(now = new Date()) {
+  const startedAt = new Date(now.getTime() - 30 * MINUTE_MS);
+  // Everything else was made the day before.
+  const data = seedData(new Date(now.getTime() - 24 * 60 * MINUTE_MS));
+  const createdAt = data.programs[0].created_at;
+  const dayId = "day-lower-1";
+  const programId = data.programs[0].id;
+
+  // Lower 1 is today's day, so it's also the program's next day until the
+  // workout is submitted.
+  data.programs[0].next_day_id = dayId;
+
+  const lowerSlotCount = data.slots.filter(
+    (slot) => slot.day_id === dayId,
+  ).length;
+
+  MOCKUP_TIMED.forEach(([name, seconds], index) => {
+    const exerciseId = `ex-${slug(name)}`;
+    const trackId = `track-${slug(name)}`;
+    const position = lowerSlotCount + index + 1;
+
+    data.exercises.push({
+      id: exerciseId,
+      name: name,
+      measurement_type: "time",
+      lowest_weight_lb: null,
+      created_at: createdAt,
+    });
+    // A timed track has only a seconds target, or none.
+    data.tracks.push({
+      id: trackId,
+      program_id: programId,
+      exercise_id: exerciseId,
+      measurement_type: "time",
+      rule: "none",
+      rep_min: null,
+      rep_max: null,
+      target_reps: null,
+      weight_lb: null,
+      target_seconds: seconds,
+      increment_lb: 5,
+      created_at: createdAt,
+      moved_at: null,
+    });
+    data.slots.push({
+      id: `slot-lower-1-${position}`,
+      program_id: programId,
+      day_id: dayId,
+      track_id: trackId,
+      exercise_id: exerciseId,
+      position: position,
+      set_count: 2,
+    });
+  });
+
+  const workoutId = "workout-mockup";
+  data.workouts.push({
+    id: workoutId,
+    kind: "program",
+    status: "open",
+    day_id: dayId,
+    started_at: startedAt,
+    submitted_at: null,
+  });
+
+  // A workout row exists only once its exercise has a logged set. Its
+  // position is the slot's, so the workout lists lifts in the day's order.
+  let setsLogged = 0;
+  MOCKUP_LOGGED.forEach(([name, loggedSets]) => {
+    const exerciseId = `ex-${slug(name)}`;
+    const slot = data.slots.find(
+      (each) => each.day_id === dayId && each.exercise_id === exerciseId,
+    );
+    const track = data.tracks.find((each) => each.id === slot.track_id);
+    const workoutExerciseId = `we-${slug(name)}`;
+
+    data.workout_exercises.push({
+      id: workoutExerciseId,
+      workout_id: workoutId,
+      exercise_id: exerciseId,
+      measurement_type: "reps",
+      slot_id: slot.id,
+      position: slot.position,
+      next_reps: null,
+      next_weight_lb: null,
+      confirmed_at: null,
+      removed_at: null,
+    });
+
+    loggedSets.forEach(([reps, weight], index) => {
+      setsLogged += 1;
+      data.sets.push({
+        id: `set-${slug(name)}-${index + 1}`,
+        workout_exercise_id: workoutExerciseId,
+        measurement_type: "reps",
+        set_number: index + 1,
+        target_reps: track.target_reps,
+        target_weight_lb: track.weight_lb,
+        target_seconds: null,
+        reps: reps,
+        weight_lb: weight,
+        seconds: null,
+        done: null,
+        logged_at: new Date(startedAt.getTime() + setsLogged * 2 * MINUTE_MS),
+      });
+    });
+  });
+
+  return data;
+}
+
+export { seedData, mockupData };

@@ -48,9 +48,13 @@ Order:
 
 ## Next step
 
-Add a "Mockup workout" to the Dev menu. Then setup PR 3: shared components
-(`Button`, `Stepper`, `NumberField`, `Field`, `Screen`). Then the first screen:
-exercise list and editor.
+Setup PR 3: shared components (`Button`, `Stepper`, `NumberField`, `Field`,
+`Screen`), each with a brief in `docs/briefs/`. Then the first screen: exercise
+list and editor.
+
+Mockup workout done 2026-12-13: the Dev menu's "Mockup workout" loads my split
+plus Dead hang and Plank on Lower 1, with an open Lower 1 workout logged as in
+the mockup (`mockupData` in `src/data/seed.js`). 438 tests in all.
 
 Mockup differences settled 2026-12-13 (`docs/style.md`): this file wins on fonts
 (Mona Sans for names, titles and numbers), the mockup wins on everything else.
