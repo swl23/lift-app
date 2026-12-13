@@ -55,6 +55,9 @@ which one wins.
 | Muted      | `--muted` | `#9C9CA4` | `#5E5E64` | Secondary text, labels              |
 | Ink        | `--ink`   | `#F4F4F5` | `#0B0B0C` | Main text, logged sets, solid fills |
 
+The edit sheet's backdrop is `--scrim`: black at 50% in both themes, a variable
+so screens still never name a color.
+
 Muted and Ink pass 4.5:1 contrast on Background and Card. Faint doesn't, so it
 only repeats something shown elsewhere (the target reps inside a later set's
 circle, also shown in the "next set" line).
@@ -109,18 +112,28 @@ information, not a scolding.
 - Weight is always "lb", never "lbs". Times are `m:ss`.
 - Sentence case everywhere, including buttons.
 
-| Size | Weight | Font      | Used for                                    |
-| ---- | ------ | --------- | ------------------------------------------- |
-| 12px | 500    | Inter     | Weight note under a set, tags               |
-| 13px | 500    | Inter     | Labels, a closed row's target, summary chip |
-| 15px | 400    | Inter     | Secondary text (targets, status)            |
-| 15px | 550    | Inter     | Small button labels (Finish)                |
-| 17px | 550    | Mona Sans | A closed exercise's name, header title      |
-| 17px | 600    | Inter     | Main button labels (Submit, Save set)       |
-| 19px | 600    | Inter     | The "next set" line on the open card        |
-| 24px | 650    | Mona Sans | Values in steppers                          |
-| 26px | 650    | Mona Sans | The open exercise's name, set-circle labels |
-| 28px | 650    | Mona Sans | Done screen title                           |
+| Size | Weight | Font      | Used for                                         |
+| ---- | ------ | --------- | ------------------------------------------------ |
+| 12px | 500    | Inter     | Weight note under a set                          |
+| 12px | 600    | Inter     | Unfinished tag                                   |
+| 13px | 500    | Inter     | Labels, a closed row's target                    |
+| 13px | 600    | Inter     | Summary chip                                     |
+| 14px | 400    | Inter     | Unfinished notice, the "why" line on the summary |
+| 14px | 600    | Inter     | Small ghost button labels (Cancel)               |
+| 15px | 400    | Inter     | Secondary text (targets, status)                 |
+| 15px | 600    | Inter     | Small button labels (Finish)                     |
+| 16px | 550    | Mona Sans | An exercise's name on the Finish summary         |
+| 16px | 600    | Inter     | Main button labels (Submit, Save set, Clear set) |
+| 17px | 550    | Mona Sans | A closed exercise's name, header title           |
+| 18px | 600    | Inter     | Edit sheet title                                 |
+| 19px | 600    | Inter     | The "next set" line on the open card             |
+| 24px | 650    | Mona Sans | Values in steppers                               |
+| 26px | 650    | Mona Sans | The open exercise's name                         |
+| 28px | 650    | Mona Sans | Done screen title                                |
+
+**Set-circle labels** are Mona Sans 650, sized to the circle: 36% of its width
+for reps (26, 22 or 19px in a 72, 62 or 52px circle) and 26% for times (19, 16
+or 14px).
 
 ## Space and shape
 
@@ -128,8 +141,9 @@ information, not a scolding.
   and home bar with `env(safe-area-inset-*)`: about 58px above the header and
   40px below the last button.
 - **Padding:** 16–20px at the screen edges, 16–20px inside cards.
-- **Corners:** set circles are full circles; cards 24px; the edit sheet 28px;
-  big buttons 18px; small buttons, chips and tags are pills.
+- **Corners:** set circles are full circles; cards 24px; an open summary row
+  20px; the edit sheet 28px; big buttons 18px; the unfinished notice 16px; typed
+  values 14px; small buttons and tags are pills; summary chips 14px.
 - **Touch targets:** at least 44 × 44px; main buttons 56px tall. Set circles are
   72px with up to 3 sets, 62px with 4, 52px with 5 or more.
 - **Thumb reach:** Submit, Save set and Clear set sit at the bottom. The header
@@ -156,11 +170,14 @@ An AMRAP set not yet logged shows "+". A timed set with no target shows "max".
 - **Missed:** amber dot. The planned weight, but fewer reps (or less time) than
   the target. AMRAP and timed sets with no target never get one.
 
+The dot is 13px, with a 3px ring in the card's color so it reads as cut out of
+the circle's edge.
+
 ### Progress dots
 
-Small dots beside a closed exercise's name, one per set: empty outline means not
-logged, full means done as planned (or heavier), half-filled means logged but
-short of the plan.
+Small dots (9px, 1.5px outline) beside a closed exercise's name, one per set:
+empty outline means not logged, full means done as planned (or heavier),
+half-filled means logged but short of the plan.
 
 ### Exercise row and card (layout C)
 
@@ -175,6 +192,12 @@ exercise per screen) were tried and dropped.
 Opens from the bottom on a long press. Title "Set 3 · Hack squat" with the plan
 under it, Cancel at the top right, then steppers (weight and reps, or minutes
 and seconds) with − and + buttons and typed values, then Clear set and Save set.
+
+- The sheet floats: 8px from the sides and 30px from the bottom of the screen.
+- Stepper buttons are 52px circles in Raised. A typed value sits in a 96 × 52
+  box (52 wide for minutes and seconds), with its unit ("lb") in 13px Muted
+  beside it.
+- Save set is twice as wide as Clear set.
 
 ### Finish summary
 
@@ -199,6 +222,8 @@ and seconds) with − and + buttons and typed values, then Clear set and Save se
 | Accent outline | Gradient border, background fill  | Finish            |
 | Icon           | 44px circle, line outline         | Theme, back       |
 
+A disabled button (Save set with an invalid value) shows at 35% opacity.
+
 ### Still to design
 
 The "saved" mark and save error on a set (req 22), loading states for the fake
@@ -207,9 +232,28 @@ gets designed with its screen.
 
 ## Mockup differences
 
-Settled once, before the first component. (To be filled in at setup, for
-example: the mockup uses Inter everywhere, but names and numbers use Mona Sans
-as described under Type.)
+Settled 2026-12-13. The rule: **this file wins on fonts, the mockup wins on
+everything else** (Inter sizes and weights, spacing, small details). The mockup
+was built before the font was picked, so it uses Inter everywhere; the Mona Sans
+rows under Type were set for that font. This file now matches the mockup, so
+build from here.
+
+What changed to match:
+
+- Names, titles and numbers use Mona Sans as described under Type. The header
+  title is Mona Sans 550 (the mockup has Inter 600).
+- Set-circle labels: Mona Sans 650, at the mockup's sizes for each circle.
+- From the mockup: Finish 600 (was 550); main buttons 16px (was 17px); summary
+  chip and unfinished tag 600 (was 500); motion overshoot varies by element (see
+  Motion).
+- The sheet backdrop is the `--scrim` variable, the same black at 50%.
+- Added from the mockup, where this file was silent: the extra type sizes,
+  set-circle label sizes, corners, stepper sizes, the floating sheet, the
+  Clear/Save widths, the disabled look, and the dot sizes.
+
+Behavior (how taps, long presses and steppers work) comes from the requirements
+and `src/core`, not the mockup. Where they disagree, the requirement wins and
+the component's brief says so.
 
 ## Motion
 
@@ -217,8 +261,10 @@ Plain CSS transitions and keyframes, no animation library (ask before adding
 one). Every tap gets a visible answer within a tenth of a second.
 
 - **Timing:** 150–450ms. The standard curve is `cubic-bezier(.2, .8, .2, 1)`
-  (fast out, gentle stop); things that pop in use a slight overshoot,
-  `cubic-bezier(.2, .9, .3, 1.25)`.
+  (fast out, gentle stop). Things that pop in overshoot slightly, by an amount
+  that suits their size: `cubic-bezier(.2, .9, .3, 1.25)` for set circles, `1.3`
+  for the done ring, `1.4` for a status dot (small, so a bigger bounce still
+  reads as small), and `1.12` for the edit sheet (large, so it barely bounces).
 - **Press:** a set circle shrinks to 92% while pressed.
 - **Log a set:** a gradient shimmer sweeps through the circle (700ms) and a soft
   accent ring spreads out from it (600ms). A new status dot pops in.

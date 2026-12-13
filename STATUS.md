@@ -48,10 +48,14 @@ Order:
 
 ## Next step
 
-Settle the mockup differences (`docs/style.md`) and add a "Mockup workout" to
-the Dev menu. Then setup PR 3: shared components (`Button`, `Stepper`,
-`NumberField`, `Field`, `Screen`). Then the first screen: exercise list and
-editor.
+Add a "Mockup workout" to the Dev menu. Then setup PR 3: shared components
+(`Button`, `Stepper`, `NumberField`, `Field`, `Screen`). Then the first screen:
+exercise list and editor.
+
+Mockup differences settled 2026-12-13 (`docs/style.md`): this file wins on fonts
+(Mona Sans for names, titles and numbers), the mockup wins on everything else.
+style.md now matches the mockup, including sizes it hadn't covered, and adds a
+`--scrim` variable for the sheet backdrop.
 
 Process change 2026-12-13: screens should look basically identical to the
 mockup. Each component gets a readable brief in `docs/briefs/` (tables,
