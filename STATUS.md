@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-06
+Last updated: 2026-12-13
 
 A short snapshot of where the project stands, so a new chat can pick up without
 rereading the whole repo. Claude updates this file as part of any commit that
@@ -48,8 +48,17 @@ Order:
 
 ## Next step
 
-Setup PR 3: shared components (`Button`, `Stepper`, `NumberField`, `Field`,
-`Screen`). Then the first screen: exercise list and editor.
+Settle the mockup differences (`docs/style.md`) and add a "Mockup workout" to
+the Dev menu. Then setup PR 3: shared components (`Button`, `Stepper`,
+`NumberField`, `Field`, `Screen`). Then the first screen: exercise list and
+editor.
+
+Process change 2026-12-13: screens should look basically identical to the
+mockup. Each component gets a readable brief in `docs/briefs/` (tables,
+checklist, the styled HTML, tests in plain words); test files just point to it.
+I build the logic and copy Claude's classes; components report state with
+`data-state` and `aria-expanded`; each review ends with a side-by-side mockup
+comparison. CLAUDE.md and `docs/style.md` updated to match.
 
 Setup PR 2 done 2026-12-05: record 016 (store functions per user action, rules
 stay in core, all-or-nothing writes, functions land with their screens). The

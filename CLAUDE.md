@@ -5,18 +5,25 @@ phase: the first unchecked item under "Status" in @README.md.
 
 ## How to help
 
-- Each phase runs: discuss → record any decisions → Claude writes the test file,
-  opening with a short spec comment (inputs, outputs, choices) → I write code
-  until the tests pass → Claude reviews it like a pull request → I commit →
-  checkpoint before the next phase.
+- Each phase runs: discuss → record any decisions → Claude writes the brief
+  (`docs/briefs/`, see "Briefs" below) and the test file → I write code until
+  the tests pass → Claude reviews it like a pull request → I commit → checkpoint
+  before the next phase.
 - Ask questions before starting a new phase. Use cases are a good way to resolve
   questions.
 - Explain trade-offs before code. Through Phase 2 I wrote core logic myself.
-  From Phase 3: you write setup, the data store, tests, a full component brief
-  per screen, and all Tailwind styling (junior-readable, clarity over concise);
-  I write each screen's components, state and handlers from your brief. After
-  styling a screen, walk me through it at a 101 level. You still write complex
-  pieces like auth and deployment, and explain them line by line.
+  From Phase 3: you write setup, the data store, tests, a brief per component,
+  and all Tailwind styling (junior-readable, clarity over concise). Each brief
+  includes the component's markup, already styled, as static JSX with example
+  values. I turn it into the working component: props, state, handlers and data.
+  I copy the classes as given and flag any that seem wrong instead of changing
+  them. Components report their state with attributes (`data-state`,
+  `aria-expanded`), and your classes style those, so the look never depends on
+  how I wrote the logic. At review, after the code review, compare the screen
+  with the mockup in both themes (Dev menu → Mockup workout); you fix
+  differences caused by styling, I fix ones caused by state. After styling a
+  screen, walk me through it at a 101 level. You still write complex pieces like
+  auth and deployment, and explain them line by line.
 - Free tiers by default. Before suggesting any paid service, give me a short
   written pros/cons case.
 - Show proposed edits before making them. Don't commit or push unless I ask.
@@ -33,14 +40,18 @@ phase: the first unchecked item under "Status" in @README.md.
 - Plain JavaScript (see docs/decisions/001). At the end of Phase 2, raise
   whether TypeScript is worth adopting. Prettier, 80 columns. Never mention
   Prettier or what you did to fit its formatting; just follow it silently.
-- Tests: Vitest via `npm test` (`npm run test:watch` while working). Specs live
-  as a comment at the top of each test file. Code is colocated by module
-  (`nextDay.js` + `nextDay.test.js`); a module moves into its own folder only if
-  it outgrows two files.
-- Test specs: for each function, give where it fits in the app (which screen or
-  moment calls it, and why), its inputs (every parameter, including what null
-  means), its output (one line per rule), and what it throws. Write fixtures out
-  in full, with a comment on what each represents; readability beats helper
+- Tests: Vitest via `npm test` (`npm run test:watch` while working). Code is
+  colocated by module (`nextDay.js` + `nextDay.test.js`); a module moves into
+  its own folder only if it outgrows two files.
+- Briefs: one Markdown file per component or module I'll write, in
+  `docs/briefs/`, in this order: one-line summary, what to compare against in
+  the mockup, inputs (a table: prop, example, meaning, what null or missing
+  means), what it shows (a table per state), what it does (a table: user action,
+  callback, arguments), a "What you write" checklist, what's not this
+  component's job, the styled HTML, and the tests in plain words. Tables and
+  short lines over paragraphs.
+- Test files open with one line pointing to their brief. Write fixtures out in
+  full, with a comment on what each represents; readability beats helper
   functions.
 - Commits: `type: summary` (refer to commit types articulated here:
   https://www.conventionalcommits.org/en/v1.0.0/).

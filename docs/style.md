@@ -8,6 +8,10 @@ Mockup (private canvas, interactive):
 https://claude.ai/artifact/3usmYgRUoMjKViVnZiLu2D. It has the workout screen
 (layout C) with the edit sheet and Finish summary, and a palette board.
 
+**The mockup is the visual reference:** screens should look basically identical
+to it. Where the mockup and this file disagree, "Mockup differences" below says
+which one wins.
+
 ## Direction
 
 - **Mostly monochrome.** Black and white with greys do almost all the work, like
@@ -200,6 +204,12 @@ and seconds) with − and + buttons and typed values, then Clear set and Save se
 The "saved" mark and save error on a set (req 22), loading states for the fake
 store's delay (015), empty states, the other screens, and the app icon. Each
 gets designed with its screen.
+
+## Mockup differences
+
+Settled once, before the first component. (To be filled in at setup, for
+example: the mockup uses Inter everywhere, but names and numbers use Mona Sans
+as described under Type.)
 
 ## Motion
 
