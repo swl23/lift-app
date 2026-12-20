@@ -66,3 +66,9 @@ the set in front of you, with nothing counting down or asking for attention.
 
 Show what you did last time beside today's target (e.g. "last time: 185 × 8").
 Left out of v1 for the same reason: the workout screen shows only today.
+
+## Plates per gym
+
+v1 keeps one plates list per user (018). Someone who trains at two gyms with
+different plates would need a list per gym, and a way to say which gym they're
+at today. Kilogram plates (20 kg is about 44.1 lb) would come with it.

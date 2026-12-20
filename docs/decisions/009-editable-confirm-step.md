@@ -116,3 +116,10 @@ program afterward, which I'd probably forget to do.
     screens still waiting" guard were replaced by `summaryRows` and
     `changeLabels` (`src/core/confirmScreen.js`), and `submitWorkout`
     (`src/core/workout.js`) now takes the summary's targets as input.
+
+## Amendment: lowest weight comes from equipment (2026-12-20)
+
+Record 018 replaces the lowest weight chosen at creation with one worked out
+from the exercise's equipment (the bar, the sled, empty or above 0). Barbell and
+plate machine steps move by the smallest loadable jump instead of 2.5 lb. Logged
+sets still ignore the floor.

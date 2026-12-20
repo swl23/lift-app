@@ -1,11 +1,11 @@
 # Data model (v1)
 
-Status: complete, updated through record 014. Describes the tables that store
+Status: complete, updated through record 018. Describes the tables that store
 everything in `requirements.md`. The exact definitions are in `schema.sql`, and
 `schema-tests.sql` checks them against the use cases below. The interactive
 diagram is the "Lift App Data Model" artifact.
 
-Related records: 005, 006, 008, 009, 010, 011, 012, 013, 014.
+Related records: 005, 006, 008, 009, 010, 011, 012, 013, 014, 017, 018.
 
 ## The big idea
 
@@ -13,6 +13,7 @@ Related records: 005, 006, 008, 009, 010, 011, 012, 013, 014.
 - **The log** is what you actually did: `workouts`, `workout_exercises`, `sets`.
 - **Shared** tables sit between them: `exercises` (the movement) and `tracks`
   (its progression in one program).
+- **Settings:** `plates`, the plates at the user's gym (018).
 
 The log only points at the plan through links that can be empty. A freeform
 workout, a skipped set or a deleted slot never bends the plan, and deleting part
@@ -24,7 +25,8 @@ of a plan never deletes logged sets (010).
 - Every table has a `user_id`. Every link between two user-owned rows also
   carries `user_id`, so the database refuses a link to another user's row (011).
 - Weights are lb, stored as exact decimals (`numeric(6, 2)`), so 42.5 stays
-  42.5. An empty weight means bodyweight.
+  42.5. An empty weight means nothing added: bodyweight, or no plates on a
+  machine counted by plates only (018).
 - Fixed lists (kind, status, rule, measurement type) are text with a check,
   which is easier to extend than a Postgres enum.
 - Times are `timestamptz`.
@@ -36,13 +38,34 @@ of a plan never deletes logged sets (010).
 
 A movement you define once and use in any program or freeform workout.
 
-| Column             | Notes                                         |
-| ------------------ | --------------------------------------------- |
-| `id`, `user_id`    |                                               |
-| `name`             | Unique per user, ignoring case and spaces     |
-| `measurement_type` | `reps`, `time` or `done`. Locked by a set     |
-| `lowest_weight_lb` | Reps only. Targets' floor. Empty = Bodyweight |
-| `created_at`       |                                               |
+| Column             | Notes                                              |
+| ------------------ | -------------------------------------------------- |
+| `id`, `user_id`    |                                                    |
+| `name`             | Unique per user, ignoring case and spaces          |
+| `measurement_type` | `reps`, `time` or `done`. Locked by a set          |
+| `equipment`        | Required for reps, empty otherwise (below)         |
+| `base_weight_lb`   | The bar or a counted sled. Empty = not counted     |
+| `plate_sides`      | Plate machines only: 1 or 2. A barbell is always 2 |
+| `created_at`       |                                                    |
+
+`equipment` is one of `barbell`, `plate_machine`, `stack` (weight stack or
+cable), `dumbbells` or `bodyweight` (018). A barbell must have a
+`base_weight_lb`; a plate machine may. The others have neither. The lowest
+weight a target can take is worked out from these columns, not stored.
+
+### plates
+
+The plates at the user's gym, one row per size (018, req 30). Used for every
+barbell and plate machine exercise.
+
+| Column      | Notes                        |
+| ----------- | ---------------------------- |
+| `user_id`   |                              |
+| `weight_lb` | Above 0. Unique for the user |
+
+A plate is just a size, so the user and the weight together are the key; there
+is no `id`. Which plates to load for a weight is worked out by the app and never
+stored: sets and targets keep totals.
 
 ### programs
 
@@ -76,7 +99,7 @@ The current target for one progression, and the rule that moves it (006).
 | `rule`               | `single`, `double` or `none`                              |
 | `rep_min`, `rep_max` | Required for `double`. Empty for `single`                 |
 | `target_reps`        | Required for `single`, `double`. Empty = AMRAP            |
-| `weight_lb`          | Reps tracks only. Empty = bodyweight                      |
+| `weight_lb`          | Reps tracks only. Empty = nothing added                   |
 | `target_seconds`     | Timed tracks only. Empty = open-ended                     |
 | `increment_lb`       | Single and double progression step, default 5             |
 | `created_at`         |                                                           |
@@ -84,7 +107,7 @@ The current target for one progression, and the rule that moves it (006).
 
 The type copy lets the database check each column against the type: a timed
 track must have empty reps and weight, so an empty `weight_lb` always means
-bodyweight.
+nothing added.
 
 ### slots
 
@@ -118,18 +141,18 @@ after the day is deleted, history by program isn't kept (010).
 
 One exercise inside one workout.
 
-| Column             | Notes                                                |
-| ------------------ | ---------------------------------------------------- |
-| `id`, `user_id`    |                                                      |
-| `workout_id`       |                                                      |
-| `exercise_id`      | Always filled. History is read by exercise (010)     |
-| `measurement_type` | Copy of the exercise's type. Follows it until a set  |
-| `slot_id`          | Empty for freeform, added for today, or slot deleted |
-| `position`         | Order within the workout, unique in the workout      |
-| `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)    |
-| `next_weight_lb`   | Confirmed next weight, above 0. Empty = bodyweight   |
-| `confirmed_at`     | Set when the summary is submitted (009). Else empty  |
-| `removed_at`       | Removed from today (req 28). Empty = still on        |
+| Column             | Notes                                                 |
+| ------------------ | ----------------------------------------------------- |
+| `id`, `user_id`    |                                                       |
+| `workout_id`       |                                                       |
+| `exercise_id`      | Always filled. History is read by exercise (010)      |
+| `measurement_type` | Copy of the exercise's type. Follows it until a set   |
+| `slot_id`          | Empty for freeform, added for today, or slot deleted  |
+| `position`         | Order within the workout, unique in the workout       |
+| `next_reps`        | Confirmed next reps, 1–200. Empty for AMRAP (009)     |
+| `next_weight_lb`   | Confirmed next weight, above 0. Empty = nothing added |
+| `confirmed_at`     | Set when the summary is submitted (009). Else empty   |
+| `removed_at`       | Removed from today (req 28). Empty = still on         |
 
 When `slot_id` is filled, `exercise_id` must match the slot's exercise.
 
@@ -149,7 +172,7 @@ One logged set: its target at the time, and what you actually did.
 | `measurement_type`                                  | Copy of the type, to check the columns below        |
 | `set_number`                                        | Unique within the workout exercise                  |
 | `target_reps`, `target_weight_lb`, `target_seconds` | Copied when logged. Empty in freeform and for AMRAP |
-| `reps`, `weight_lb`                                 | Reps sets. Empty weight = bodyweight                |
+| `reps`, `weight_lb`                                 | Reps sets. Empty weight = nothing added             |
 | `seconds`                                           | Timed sets                                          |
 | `done`                                              | Done sets                                           |
 | `logged_at`                                         |                                                     |
@@ -171,6 +194,9 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
 - Changing an exercise's measurement type once it has a logged set (req 3, 017).
   Before that, its tracks and workout exercises follow the change.
 - Columns that don't fit the measurement type, on exercises, tracks and sets.
+- A reps exercise with no equipment; a barbell with no bar weight; a plate
+  machine with no side count; a bar or side count on other equipment (018).
+- A plate of 0 lb or less, or the same plate twice.
 - Double progression without a rep range and target.
 - Single progression without a target, or with a rep range.
 - A freeform workout with a day; a submitted time on an open workout.
@@ -197,12 +223,16 @@ Each type has exactly its own columns filled: a reps set has `reps` and no
   workouts (req 25, 27), filling `moved_at` on each track moved (014).
 - Pre-filling a new track from the exercise's tracks and logged sets (req 8,
   014).
-- Keeping targets at or above their exercise's lowest weight, and allowing a
-  bodyweight target only when the lowest weight is Bodyweight (req 1, 24).
-  Logged sets aren't limited (009).
-- Requiring a lowest weight choice when a reps exercise is created (req 1).
-  Empty is a valid choice (Bodyweight), so the database can't tell it from "not
-  chosen".
+- Working out the lowest weight from the equipment, keeping targets at or above
+  it, and allowing an empty target only for bodyweight and plates-only machines
+  (req 1, 24, 018). Logged sets aren't limited (009).
+- Locking equipment once the exercise has a logged set (req 3, 018).
+- Shifting the exercise's logged sets, track weights and confirmed targets in
+  one transaction when its counted bar or sled weight changes (req 32).
+- Keeping at least one plate, and giving a new user the starting plates (req
+  30).
+- Working out which plates to load, and the − and + step, from the plates list
+  (req 24, 31).
 
 ## What deleting does
 

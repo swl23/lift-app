@@ -1,20 +1,24 @@
 # Requirements (v1)
 
-Status: complete, updated through record 014 and the 009 amendment of 2026-12-05
-(confirm at Finish). Describes what v1 must do, not how it's built. The data
-model (`data-model.md`) satisfies everything here.
+Status: complete, updated through record 018 (equipment and plates). Describes
+what v1 must do, not how it's built. The data model (`data-model.md`) satisfies
+everything here.
 
-Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
+Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014,
+017, 018.
 
 ## Concepts
 
 - **Exercise:** a movement the user defines. A name plus a measurement type.
   There is no preloaded exercise library.
 - **Measurement type:** how an exercise's sets are recorded. One of:
-  - **Reps:** reps per set, with an optional weight (no weight means
-    bodyweight).
+  - **Reps:** reps per set, with an optional weight. No weight means nothing
+    added: bodyweight, or no plates on a machine counted by plates only.
   - **Time:** duration per set.
   - **Done:** each set is marked done or not done.
+- **Equipment:** what a reps exercise is lifted with: barbell, plate-loaded
+  machine, weight stack or cable, dumbbells, or bodyweight. It decides what the
+  weight counts, the lowest target and whether plates are shown (018).
 - **Program:** a user's split. An ordered list of days that repeats.
 - **Active program:** the program the app opens to and tracks the next day for.
   There's at most one; there can be none (013).
@@ -43,13 +47,25 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 ## Exercises
 
 1. The user creates an exercise by giving it a name and choosing a measurement
-   type. A reps exercise also needs a lowest weight: Bodyweight, or a weight
-   such as the bar's. There's no default; the user picks one. Targets can't go
-   below it; logged sets can, so the log records what was actually done. A typed
-   weight opens a decimal keypad, not the full keyboard.
+   type. A reps exercise also needs its equipment, with no default (018):
+   - **Barbell:** the bar's weight, pre-filled with 45 lb. Weights include the
+     bar.
+   - **Plate-loaded machine:** whether to count the sled, and its weight if so;
+     and whether plates go on one side or both.
+   - **Weight stack or cable, dumbbells, bodyweight:** nothing more. A dumbbell
+     weight is one dumbbell. A bodyweight weight is what's added.
+
+   Targets can't go below the lowest weight the equipment allows: the bar, the
+   counted sled, or above 0 for stacks and dumbbells. Bodyweight and plates-only
+   machines allow no weight at all. Logged sets can go lower, so the log records
+   what was actually done. A typed weight opens a decimal keypad, not the full
+   keyboard.
+
 2. The measurement type applies everywhere the exercise is used.
-3. The measurement type can't be changed once the exercise has any logged sets.
-   To measure a movement another way, the user creates a new exercise.
+3. The measurement type and equipment can't be changed once the exercise has any
+   logged sets. To measure a movement another way, the user creates a new
+   exercise. The bar's weight, and whether and how much the sled counts, can
+   always change (32).
 
 ## Building a program
 
@@ -59,8 +75,7 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
 7. Each slot sets its targets in its exercise's unit. Different programs can set
    different targets for the same exercise.
    - Reps: a rep range, a fixed rep target, or an open target (AMRAP), plus a
-     starting weight, or no weight if the exercise's lowest weight is
-     Bodyweight.
+     starting weight, or no weight if the exercise's equipment allows it (1).
    - Time: a target duration per set, or open-ended (go until failure).
    - Done: no target beyond the set count.
 8. Each slot gets its own track by default. The user can make slots in the same
@@ -72,7 +87,8 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
      for time). A reps track starts on single progression, targeting that set's
      reps.
    - The most recently created track that's never been moved.
-   - Nothing: empty values.
+   - Nothing: empty values, except that a barbell starts at the bar and a
+     counted sled at the sled.
 
    The increment defaults to 5 lb, and the user can change everything before
    saving the program.
@@ -170,8 +186,9 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     - **Done:** the first tap marks the set done, the second not done, the third
       clears it.
     - **Long press:** opens an editor for that set alone, with weight and reps
-      (or time), each with − and + buttons and typed entry (a decimal keypad for
-      weight), plus Clear set. A weight changed here applies to that set only.
+      (or time), each with − and + buttons (steps as in 24) and typed entry (a
+      decimal keypad for weight), plus Clear set. A weight changed here applies
+      to that set only.
 
     Each change is saved right away and shows a small saved mark. If a save
     fails, the app shows an error and lets the user retry (002). Values typed in
@@ -192,11 +209,14 @@ Related records: 002, 003, 005, 006, 007, 008, 009, 010, 011, 012, 013, 014.
     each with − and + buttons. The user can change either value before
     submitting (see 009):
     - Tapping either value lets the user type one, on a number keypad (decimal
-      for weight). The buttons change it by 2.5 lb or 1 rep from whatever it is
-      now.
-    - Weight can't go below the exercise's lowest weight (1). If that's
-      Bodyweight, the row shows "Bodyweight," + adds weight, and − from 2.5 lb
-      or less returns to Bodyweight. There's no upper limit.
+      for weight). The buttons change reps by 1, and weight by one step from
+      whatever it is now. On barbells and plate machines a step is the smallest
+      jump that can be loaded: the lightest plate (30), doubled when plates go
+      on both sides. Everything else steps by 2.5 lb.
+    - Weight can't go below the lowest weight its equipment allows (1). Where no
+      weight is allowed, the row shows "Bodyweight" or "No plates," + adds
+      weight, and − from one step or less returns to no weight. On stacks and
+      dumbbells, − stops above 0. There's no upper limit.
     - Reps go from 1 to 200, regardless of the rep range.
     - AMRAP lifts show only the weight row.
     - The set count isn't on this screen. It's changed in the program editor.
@@ -244,6 +264,24 @@ Changes to today's list made before the first logged set stay on screen only and
 are lost if the page reloads, like unconfirmed values (22). Changes to the
 program day are saved right away.
 
+## Equipment and plates
+
+30. The user keeps one list of the plates at their gym, picked from common sizes
+    (55, 45, 35, 25, 15, 10, 5, 2.5 and 1.25 lb). It applies to every barbell
+    and plate machine exercise, and always has at least one plate. A new user
+    starts with 45, 35, 25, 10, 5 and 2.5 lb.
+31. For barbell and plate machine exercises, the open card shows the plates for
+    the next set's weight, for one side, heaviest first ("45 + 10 a side"). It
+    takes off the bar or counted sled first. It shows "Just the bar," "Empty
+    sled" or "No plates" when there's nothing to load. When the weight can't be
+    made exactly, it says so and shows the closest weight below that can. Below
+    the bar or sled, it shows no plates. The set editor (22) updates its plates
+    as the weight changes.
+32. Changing the bar's weight, or whether and how much the sled counts, shifts
+    every logged set, target and confirmed target of that exercise by the
+    difference, so its history stays continuous. A result at or below 0 becomes
+    no weight. The app says how many sets will change before saving.
+
 ## Checked against the example split
 
 Every lift in `current-program.md` fits these requirements:
@@ -251,7 +289,9 @@ Every lift in `current-program.md` fits these requirements:
 - Rep-range lifts: reps, with weight, double progression.
 - Seated calf raise: reps, AMRAP, rule none, with a track shared across both
   lower days.
-- Dips: reps, AMRAP, no weight, rule none.
+- Dips: reps, AMRAP, bodyweight, rule none.
+- Hack squat, Incline leg press, Smith machine hip thrust: plate machines,
+  counted by plates only. The other machines are weight stacks.
 - Lateral raise machine: reps, double progression, with a track shared across
   both upper days.
 

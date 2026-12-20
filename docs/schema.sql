@@ -20,16 +20,34 @@ create table exercises (
   name             text not null check (btrim(name) <> ''),
   measurement_type text not null
                    check (measurement_type in ('reps', 'time', 'done')),
-  -- floor for targets, not logged sets (009); empty = Bodyweight
-  lowest_weight_lb numeric(6, 2) check (lowest_weight_lb > 0),
+  -- what a reps exercise is lifted with (018); empty for time and done
+  equipment        text check (equipment in ('barbell', 'plate_machine',
+                   'stack', 'dumbbells', 'bodyweight')),
+  -- the bar, or a counted sled; empty = not counted
+  base_weight_lb   numeric(6, 2) check (base_weight_lb > 0),
+  plate_sides      integer check (plate_sides in (1, 2)), -- plate machines
   created_at       timestamptz not null default now(),
   unique (id, user_id),
   unique (id, measurement_type),
-  check (measurement_type = 'reps' or lowest_weight_lb is null)
+  check ((measurement_type = 'reps') = (equipment is not null)),
+  -- an empty equipment matches no "when", so it lands in "else"
+  check (case equipment
+    when 'barbell' then base_weight_lb is not null and plate_sides is null
+    when 'plate_machine' then plate_sides is not null
+    else base_weight_lb is null and plate_sides is null
+  end)
 );
 -- "Chest press" and "chest press " are the same exercise.
 create unique index exercises_name_per_user
   on exercises (user_id, lower(btrim(name)));
+
+-- The plates at the user's gym (018). A plate is just a size, so the user
+-- and the weight are the key.
+create table plates (
+  user_id   uuid not null references users on delete cascade,
+  weight_lb numeric(6, 2) not null check (weight_lb > 0),
+  primary key (user_id, weight_lb)
+);
 
 create table programs (
   id          uuid primary key default gen_random_uuid(),
@@ -71,7 +89,7 @@ create table tracks (
   rep_min          integer check (rep_min >= 1),
   rep_max          integer,
   target_reps      integer check (target_reps between 1 and 200),
-  weight_lb        numeric(6, 2) check (weight_lb > 0), -- empty = bodyweight
+  weight_lb        numeric(6, 2) check (weight_lb > 0), -- empty = nothing added
   target_seconds   integer check (target_seconds > 0), -- empty = open-ended
   increment_lb     numeric(6, 2) not null default 5 check (increment_lb > 0),
   created_at       timestamptz not null default now(),
