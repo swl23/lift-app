@@ -184,4 +184,3 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
   in `confirmScreen.js`, `tracks.js`, `guards.js`, the store and `seed.js`.
 - `docs/style.md` and the Button brief still describe the old look (Mona Sans,
   Inter, Aurora gradient, pills); update both to the canvas before Button.
-- Where the plates list opens from: the exercise list or a Settings screen.

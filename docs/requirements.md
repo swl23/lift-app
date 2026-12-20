@@ -269,7 +269,8 @@ program day are saved right away.
 30. The user keeps one list of the plates at their gym, picked from common sizes
     (55, 45, 35, 25, 15, 10, 5, 2.5 and 1.25 lb). It applies to every barbell
     and plate machine exercise, and always has at least one plate. A new user
-    starts with 45, 35, 25, 10, 5 and 2.5 lb.
+    starts with 45, 35, 25, 10, 5 and 2.5 lb. It opens from a row at the top of
+    the exercise list, not from an exercise's editor.
 31. For barbell and plate machine exercises, the open card shows the plates for
     the next set's weight, for one side, heaviest first ("45 + 10 a side"). It
     takes off the bar or counted sled first. It shows "Just the bar," "Empty
