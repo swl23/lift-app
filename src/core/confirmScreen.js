@@ -1,27 +1,31 @@
-function stepWeight(weight_lb, direction, lowest_weight_lb) {
-  let next = 0;
+/* stepWeight(weight_lb, direction, limits) -> weight_lb
+
+One − or + press (req 24). limits comes from weightLimits in equipment.js:
+{ lowest_lb, allows_empty, step_lb }. null weight means no weight. */
+function stepWeight(weight_lb, direction, limits) {
+  const { lowest_lb, allows_empty, step_lb } = limits;
   if (direction === "up") {
-    if (weight_lb + 2.5 >= 10000) {
-      next = weight_lb;
-    } else {
-      next = weight_lb + 2.5;
-    }
-  } else if (direction === "down") {
-    if (lowest_weight_lb !== null && weight_lb < lowest_weight_lb) {
-      return weight_lb;
-    }
-    if (weight_lb - 2.5 <= 0) {
-      if (lowest_weight_lb === null) {
-        return null;
-      }
-      next = lowest_weight_lb;
-    } else if (weight_lb - 2.5 < lowest_weight_lb) {
-      next = lowest_weight_lb;
-    } else {
-      next = weight_lb - 2.5;
-    }
+    const next = (weight_lb ?? 0) + step_lb;
+    return next >= 10000 ? weight_lb : round(next);
   }
-  return Math.round((next + Number.EPSILON) * 100) / 100;
+
+  // Down
+  if (weight_lb === null) {
+    return null;
+  }
+  // Below a floor that was raised later: don't move.
+  if (lowest_lb !== null && weight_lb < lowest_lb) {
+    return weight_lb;
+  }
+  const next = weight_lb - step_lb;
+  if (lowest_lb !== null && next < lowest_lb) {
+    return lowest_lb;
+  }
+  if (next <= 0) {
+    // Bodyweight and plates only drop to no weight; stacks stay above 0.
+    return allows_empty ? null : weight_lb;
+  }
+  return round(next);
 }
 
 function stepReps(reps, direction) {
@@ -58,7 +62,7 @@ function checkText(text) {
   return { pass, periodCount };
 }
 
-function parseWeight(text, lowest_weight_lb, previous) {
+function parseWeight(text, limits, previous) {
   let trimmed = text.trim();
   if (!checkText(trimmed).pass) {
     return previous;
@@ -72,7 +76,7 @@ function parseWeight(text, lowest_weight_lb, previous) {
   }
   if (
     Number.isNaN(num) ||
-    num < lowest_weight_lb ||
+    (limits.lowest_lb !== null && num < limits.lowest_lb) ||
     num === 0 ||
     num >= 10000
   ) {

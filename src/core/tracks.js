@@ -1,3 +1,5 @@
+import { isValidPounds, weightLimits } from "./equipment.js";
+
 const EMPTY = {
   rep_min: null,
   rep_max: null,
@@ -99,11 +101,14 @@ function isHeavier(a, b) {
   return aWeight > bWeight || (aWeight === bWeight && a.reps > b.reps);
 }
 
-// Raises a reps exercise's weight to its lowest weight. Bodyweight
-// exercises (lowest_weight_lb null) have no floor.
+// Raises a reps exercise's weight to its floor: the bar or a counted sled
+// (018). Other equipment has no floor above 0, so it's left as is.
 function withWeightFloor(exercise, values) {
-  const lowest = exercise.lowest_weight_lb;
-  if (exercise.measurement_type !== "reps" || lowest === null) {
+  if (exercise.measurement_type !== "reps") {
+    return values;
+  }
+  const lowest = weightLimits(exercise).lowest_lb;
+  if (lowest === null) {
     return values;
   }
   if (values.weight_lb === null || values.weight_lb < lowest) {
@@ -114,11 +119,6 @@ function withWeightFloor(exercise, values) {
 
 function isWholeNumberInRange(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
-}
-
-// Above 0, under 10,000, at most 2 decimal places. NaN fails every check.
-function isValidPounds(value) {
-  return value > 0 && value < 10000 && Math.round(value * 100) / 100 === value;
 }
 
 const RULES = ["single", "double", "none", null];
@@ -180,10 +180,10 @@ function trackErrors(exercise, draft) {
     }
   }
 
-  // Weight (null is Bodyweight)
-  const lowest = exercise.lowest_weight_lb;
+  // Weight (null is no weight: Bodyweight, or no plates)
+  const { lowest_lb: lowest, allows_empty } = weightLimits(exercise);
   if (draft.weight_lb === null) {
-    if (lowest !== null) {
+    if (!allows_empty) {
       status.push("weight_missing");
     }
   } else if (!isValidPounds(draft.weight_lb)) {

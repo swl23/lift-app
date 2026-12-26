@@ -65,8 +65,8 @@
  *     Throws "not_found" for an unknown id.
  *
  *   createExercise(row) -> exercise
- *     row: { name, measurement_type, lowest_weight_lb } from exerciseRow in
- *     src/core/guards.js (already checked and trimmed).
+ *     row: { name, measurement_type, equipment, base_weight_lb, plate_sides }
+ *     from exerciseRow in src/core/guards.js (already checked and trimmed).
  *     Returns the saved row with a new random id and created_at = now.
  *     Throws "name_taken" when another exercise has the same name, trimmed
  *     and ignoring case.
@@ -113,13 +113,15 @@ import {
   deleteExercise,
 } from "./store.js";
 
-const DATA_KEY = "lift-data-v1";
+const DATA_KEY = "lift-data-v2";
 
 // A new reps exercise, as exerciseRow returns it.
 const goblet = {
   name: "Goblet squat",
   measurement_type: "reps",
-  lowest_weight_lb: 10,
+  equipment: "dumbbells",
+  base_weight_lb: null,
+  plate_sides: null,
 };
 
 // The saved tables, read straight from storage.
@@ -274,8 +276,16 @@ describe("first use", () => {
       weight_lb: null,
     });
     const exercise = (id) => tables.exercises.find((each) => each.id === id);
-    expect(exercise("ex-hack-squat").lowest_weight_lb).toBe(5);
-    expect(exercise("ex-dips").lowest_weight_lb).toBe(null);
+    expect(exercise("ex-hack-squat")).toMatchObject({
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      plate_sides: 2,
+    });
+    expect(exercise("ex-cable-row").equipment).toBe("stack");
+    expect(exercise("ex-dips").equipment).toBe("bodyweight");
+    expect(tables.plates.map((plate) => plate.weight_lb)).toEqual([
+      45, 35, 25, 10, 5, 2.5,
+    ]);
   });
 });
 
@@ -545,14 +555,16 @@ describe("updateExercise", () => {
   test("saves the new values; id and created_at stay", async () => {
     const saved = await createExercise(goblet);
     const updated = await updateExercise(saved.id, {
-      name: "Goblet squat (dumbbell)",
+      name: "Goblet squat (cable)",
       measurement_type: "reps",
-      lowest_weight_lb: 5,
+      equipment: "stack",
+      base_weight_lb: null,
+      plate_sides: null,
     });
     expect(updated).toEqual({
       ...saved,
-      name: "Goblet squat (dumbbell)",
-      lowest_weight_lb: 5,
+      name: "Goblet squat (cable)",
+      equipment: "stack",
     });
     expect((await loadExercise(saved.id)).exercise).toEqual(updated);
   });
@@ -579,7 +591,9 @@ describe("updateExercise", () => {
     const updated = await updateExercise(saved.id, {
       name: "Goblet squat",
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
     expect(updated.measurement_type).toBe("time");
   });
@@ -591,7 +605,9 @@ describe("updateExercise", () => {
       updateExercise(saved.id, {
         name: "Goblet squat",
         measurement_type: "time",
-        lowest_weight_lb: null,
+        equipment: null,
+        base_weight_lb: null,
+        plate_sides: null,
       }),
       "type_locked",
     );
@@ -612,7 +628,9 @@ describe("updateExercise", () => {
     await updateExercise("ex-hack-squat", {
       name: "Hack squat hold",
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
     const track = savedTables().tracks.find(
       (each) => each.id === "track-hack-squat",
@@ -634,7 +652,9 @@ describe("updateExercise", () => {
     await updateExercise("ex-hack-squat", {
       name: "Hack squat",
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
     const tables = savedTables();
     tables.tracks.find(
@@ -645,7 +665,9 @@ describe("updateExercise", () => {
     await updateExercise("ex-hack-squat", {
       name: "Hack squat",
       measurement_type: "reps",
-      lowest_weight_lb: 5,
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      plate_sides: 2,
     });
     const track = savedTables().tracks.find(
       (each) => each.id === "track-hack-squat",
@@ -664,7 +686,9 @@ describe("updateExercise", () => {
     await updateExercise("ex-lateral-raise-machine", {
       name: "Lateral raise machine",
       measurement_type: "done",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
     const tracks = savedTables().tracks.filter(
       (each) => each.exercise_id === "ex-lateral-raise-machine",
@@ -685,7 +709,9 @@ describe("updateExercise", () => {
     await updateExercise("ex-hack-squat", {
       name: "Hack squat",
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
     const row = savedTables().workout_exercises.find(
       (each) => each.id === "we2",
@@ -704,7 +730,9 @@ describe("updateExercise", () => {
       updateExercise("ex-hack-squat", {
         name: "Hack squat hold",
         measurement_type: "time",
-        lowest_weight_lb: null,
+        equipment: null,
+        base_weight_lb: null,
+        plate_sides: null,
       }),
       "type_locked",
     );
@@ -716,6 +744,132 @@ describe("updateExercise", () => {
     expect((await loadExercise("ex-hack-squat")).exercise.name).toBe(
       "Hack squat",
     );
+  });
+
+  test("refuses an equipment change once logged", async () => {
+    const saved = await createExercise(goblet);
+    markLogged(saved.id);
+    await expectStoreError(
+      updateExercise(saved.id, { ...goblet, equipment: "stack" }),
+      "equipment_locked",
+    );
+  });
+
+  test("counting the sled moves the whole history by the sled", async () => {
+    // Hack squat, logged by plates only: a set of 8 at 25 lb, and a set on
+    // the empty sled (no plates). Its track targets 100 lb, and one
+    // workout confirmed 100 lb for next time.
+    await listExercises(); // seed
+    markLogged("ex-hack-squat");
+    const tables = savedTables();
+    tables.sets.push({
+      id: "set2",
+      workout_exercise_id: "we1",
+      measurement_type: "reps",
+      set_number: 2,
+      target_reps: null,
+      target_weight_lb: null,
+      target_seconds: null,
+      reps: 12,
+      weight_lb: null,
+      seconds: null,
+      done: null,
+      logged_at: "2026-11-17T18:12:00Z",
+    });
+    const workoutRow = tables.workout_exercises.find((row) => row.id === "we1");
+    workoutRow.next_reps = 8;
+    workoutRow.next_weight_lb = 100;
+    workoutRow.confirmed_at = "2026-11-17T19:00:00Z";
+    localStorage.setItem(DATA_KEY, JSON.stringify(tables));
+
+    // Switch on "Count the sled's weight": 118 lb.
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      plate_sides: 2,
+    });
+
+    const after = savedTables();
+    const set = (id) => after.sets.find((each) => each.id === id);
+    expect(set("set1").weight_lb).toBe(143);
+    expect(set("set2").weight_lb).toBe(118);
+    // A freeform set has no target, and still has none.
+    expect(set("set1").target_weight_lb).toBe(null);
+    expect(
+      after.tracks.find((each) => each.id === "track-hack-squat").weight_lb,
+    ).toBe(218);
+    expect(
+      after.workout_exercises.find((row) => row.id === "we1").next_weight_lb,
+    ).toBe(218);
+    // Other exercises don't move.
+    expect(
+      after.tracks.find((each) => each.id === "track-incline-leg-press")
+        .weight_lb,
+    ).toBe(110);
+  });
+
+  test("turning the sled count off again puts everything back", async () => {
+    await listExercises(); // seed
+    markLogged("ex-hack-squat");
+    const counted = {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      plate_sides: 2,
+    };
+    await updateExercise("ex-hack-squat", counted);
+    await updateExercise("ex-hack-squat", { ...counted, base_weight_lb: null });
+
+    const after = savedTables();
+    expect(after.sets.find((each) => each.id === "set1").weight_lb).toBe(25);
+    expect(
+      after.tracks.find((each) => each.id === "track-hack-squat").weight_lb,
+    ).toBe(100);
+  });
+
+  test("a weight at or below 0 after the shift becomes no weight", async () => {
+    // Use case: a set logged at 100 lb while the 118 lb sled was counted,
+    // then the count is turned off.
+    const legPress = {
+      name: "Incline leg press",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      plate_sides: 2,
+    };
+    await updateExercise("ex-incline-leg-press", legPress);
+    markLogged("ex-incline-leg-press");
+    const tables = savedTables();
+    tables.sets.find((each) => each.id === "set1").weight_lb = 100;
+    localStorage.setItem(DATA_KEY, JSON.stringify(tables));
+
+    await updateExercise("ex-incline-leg-press", {
+      ...legPress,
+      base_weight_lb: null,
+    });
+    expect(
+      savedTables().sets.find((each) => each.id === "set1").weight_lb,
+    ).toBe(null);
+  });
+
+  test("an unconfirmed next weight doesn't move", async () => {
+    // markRemovedFromToday leaves 25 lb in next_weight_lb, never confirmed.
+    await listExercises(); // seed
+    markRemovedFromToday("ex-hack-squat");
+    await updateExercise("ex-hack-squat", {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      plate_sides: 2,
+    });
+    expect(
+      savedTables().workout_exercises.find((row) => row.id === "we2")
+        .next_weight_lb,
+    ).toBe(25);
   });
 
   test("throws for an unknown id", async () => {

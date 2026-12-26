@@ -1,3 +1,5 @@
+import { isValidPounds } from "./equipment.js";
+
 function mustFinishFirst(action, workout, workoutDay, activeProgram) {
   if (workout === null) {
     return false;
@@ -67,6 +69,14 @@ function slotFitsWorkout(workout, slot) {
   }
 }
 
+// Whether the form asks for a bar or sled weight (req 1, 018).
+function asksBaseWeight(draft) {
+  return (
+    draft.equipment === "barbell" ||
+    (draft.equipment === "plate_machine" && draft.counts_sled)
+  );
+}
+
 function exerciseErrors(draft) {
   const status = [];
   if (draft.name === null || draft.name.trim().length === 0) {
@@ -75,15 +85,24 @@ function exerciseErrors(draft) {
   if (draft.measurement_type === null) {
     status.push("measurement_type_missing");
   }
-  if (draft.measurement_type === "reps") {
-    if (!draft.lowest_weight_chosen) {
-      status.push("lowest_weight_not_chosen");
-    } else if (
-      draft.lowest_weight_lb !== null &&
-      !(draft.lowest_weight_lb > 0)
-    ) {
-      status.push("lowest_weight_not_positive");
+  if (draft.measurement_type !== "reps") {
+    return status;
+  }
+  if (draft.equipment === null) {
+    status.push("equipment_missing");
+  }
+  if (asksBaseWeight(draft)) {
+    if (draft.base_weight_lb === null) {
+      status.push("base_weight_missing");
+    } else if (!isValidPounds(draft.base_weight_lb)) {
+      status.push("base_weight_invalid");
     }
+  }
+  if (
+    draft.equipment === "plate_machine" &&
+    ![1, 2].includes(draft.plate_sides)
+  ) {
+    status.push("plate_sides_missing");
   }
   return status;
 }
@@ -93,11 +112,14 @@ function exerciseRow(draft) {
   if (errors.length > 0) {
     throw new Error(`Exercise draft contains errors: ${errors.join(",")}`);
   }
+  const reps = draft.measurement_type === "reps";
   return {
     name: draft.name.trim(),
     measurement_type: draft.measurement_type,
-    lowest_weight_lb:
-      draft.measurement_type === "reps" ? draft.lowest_weight_lb : null,
+    equipment: reps ? draft.equipment : null,
+    base_weight_lb: reps && asksBaseWeight(draft) ? draft.base_weight_lb : null,
+    plate_sides:
+      reps && draft.equipment === "plate_machine" ? draft.plate_sides : null,
   };
 }
 

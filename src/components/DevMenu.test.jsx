@@ -85,7 +85,9 @@ describe("DevMenu", () => {
     await createExercise({
       name: "Goblet squat",
       measurement_type: "reps",
-      lowest_weight_lb: 10,
+      equipment: "dumbbells",
+      base_weight_lb: null,
+      plate_sides: null,
     }).catch(() => {});
 
     await user.click(screen.getByRole("button", { name: "Dev" })); // open

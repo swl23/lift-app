@@ -4,7 +4,9 @@
  *
  * Ids are readable ("ex-hack-squat") so seeded rows are easy to spot while
  * debugging. Rows made in the app get random UUIDs, as the database will.
- * Every machine's lowest weight is 5 lb; dips' is Bodyweight (null).
+ * Equipment (018): the three plate-loaded machines count plates only, as I
+ * log them; dips are bodyweight; every other machine is a weight stack.
+ * Plates start as a new user's (req 30).
  */
 
 // One row per lift: [name, range (null = AMRAP), sets, current reps, weight]
@@ -56,7 +58,22 @@ const DAYS = [
   },
 ];
 
-const MACHINE_LOWEST_LB = 5;
+// Plate-loaded machines, counted by plates only (plates on both sides).
+const PLATE_MACHINES = [
+  "Hack squat",
+  "Smith machine hip thrust",
+  "Incline leg press",
+];
+
+// A new user's plates (req 30).
+const STARTING_PLATES = [45, 35, 25, 10, 5, 2.5];
+
+function equipmentOf(name) {
+  if (name === "Dips") {
+    return "bodyweight";
+  }
+  return PLATE_MACHINES.includes(name) ? "plate_machine" : "stack";
+}
 
 // "Lateral raise machine" -> "lateral-raise-machine"
 function slug(text) {
@@ -83,6 +100,7 @@ function seedData(createdAt = new Date()) {
     workouts: [],
     workout_exercises: [],
     sets: [],
+    plates: STARTING_PLATES.map((weight_lb) => ({ weight_lb })),
   };
 
   DAYS.forEach((day, dayIndex) => {
@@ -103,7 +121,9 @@ function seedData(createdAt = new Date()) {
           id: exerciseId,
           name: name,
           measurement_type: "reps",
-          lowest_weight_lb: name === "Dips" ? null : MACHINE_LOWEST_LB,
+          equipment: equipmentOf(name),
+          base_weight_lb: null,
+          plate_sides: PLATE_MACHINES.includes(name) ? 2 : null,
           created_at: createdAt,
         });
         // A rep range means double progression; AMRAP lifts have no rule
@@ -212,7 +232,9 @@ function mockupData(now = new Date()) {
       id: exerciseId,
       name: name,
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
       created_at: createdAt,
     });
     // A timed track has only a seconds target, or none.

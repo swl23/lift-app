@@ -1,10 +1,13 @@
 /*
  * Tracks: pre-filling and checking a track in the program editor.
- * Decisions 006, 009, 014; requirements 1, 7, 8, 9, 29.
+ * Decisions 006, 009, 014, 018; requirements 1, 7, 8, 9, 29.
  *
  * SHAPES (table rows, column names unchanged)
- *   exercise       { id, measurement_type, lowest_weight_lb }
- *                  lowest_weight_lb: null = Bodyweight
+ *   exercise       { id, measurement_type, equipment, base_weight_lb,
+ *                    plate_sides }
+ *                  The weight floor comes from weightLimits in
+ *                  equipment.js: the bar or a counted sled, else none.
+ *                  Bodyweight and plates-only machines allow no weight.
  *   track          { exercise_id, rule, rep_min, rep_max, target_reps,
  *                    weight_lb, target_seconds, increment_lb, created_at,
  *                    moved_at }
@@ -53,10 +56,11 @@
  *     4. Nothing: everything null, increment_lb 5. rule is null for reps
  *        (the user picks one), "none" for time and done (their only rule).
  *   Then, for a reps exercise from any source:
- *     weight_lb  set to lowest_weight_lb when it's below it, or empty
- *                (bodyweight) on an exercise whose lowest weight is a
- *                number. So a brand-new barbell lift starts at the bar,
- *                shown in the field for the user to change.
+ *     weight_lb  set to the floor (the bar or a counted sled) when it's
+ *                below it or empty. So a brand-new barbell lift starts at
+ *                the bar, shown in the field for the user to change. A
+ *                stack or dumbbell lift with nothing to copy stays empty,
+ *                and the user types a starting weight (018).
  *
  *   Throws: a track belongs to a different exercise.
  *
@@ -98,12 +102,12 @@
  *     "target_reps_missing"     single or double, target_reps empty
  *     "target_reps_invalid"     target_reps filled but not a whole number
  *                               from 1 to 200
- *     "weight_missing"          weight_lb empty (Bodyweight) on an
- *                               exercise whose lowest weight is a number
+ *     "weight_missing"          weight_lb empty on an exercise that
+ *                               doesn't allow no weight (anything but
+ *                               bodyweight and plates-only machines)
  *     "weight_invalid"          weight_lb is NaN, 0 or less, 10,000 or
  *                               more, or has more than 2 decimal places
- *     "weight_below_lowest"     weight_lb below the exercise's lowest
- *                               weight
+ *     "weight_below_lowest"     weight_lb below the bar or counted sled
  *     "increment_invalid"       single or double, increment_lb empty, NaN,
  *                               0 or less, 10,000 or more, or more than 2
  *                               decimal places
@@ -140,8 +144,8 @@
  *     one.
  *   - target_reps from a set is capped at 200, the confirm screen's limit
  *     (req 24).
- *   - The lowest weight can be raised after tracks and sets exist (e.g. you
- *     set the bar to 45 lb later), so the floor applies to every source.
+ *   - Logged sets aren't held to the floor (009), so a set on a lighter
+ *     bar can be below it. The floor applies to every source.
  *   - Sets from off-program and freeform workouts count: they're still
  *     what you lifted.
  *   - A double track's rep target isn't limited to its range. The confirm
@@ -150,9 +154,9 @@
  *   - When the user picks double and fills in the range, the screen puts
  *     rep_min in an empty rep target field, and the user can change it.
  *     That's the screen's job; nothing here fills it.
- *   - The lowest weight applies to existing tracks too. A track left below
- *     a floor that was raised later shows "weight_below_lowest" the next
- *     time it's edited (009: the floor applies to the next change).
+ *   - The floor applies to existing tracks too. A track left below it shows
+ *     "weight_below_lowest" the next time it's edited (009: the floor
+ *     applies to the next change).
  *   - Rep range ends use the confirm screen's 1–200 limit (req 24).
  *   - The slot's set count isn't part of the track. The database already
  *     refuses a set count below 1.
@@ -164,30 +168,56 @@ import { newTrackValues, trackErrors, trackRow } from "./tracks.js";
 
 // EXERCISES
 
-// A barbell lift: the bar is the lowest weight.
+// A barbell lift: the 45 lb bar is the floor.
 const bench = {
   id: "e-bench",
   measurement_type: "reps",
-  lowest_weight_lb: 45,
+  equipment: "barbell",
+  base_weight_lb: 45,
+  plate_sides: null,
 };
 
 // A bodyweight lift that can take added weight.
 const pullUp = {
   id: "e-pull-up",
   measurement_type: "reps",
-  lowest_weight_lb: null,
+  equipment: "bodyweight",
+  base_weight_lb: null,
+  plate_sides: null,
+};
+
+// A weight stack: anything above 0, never empty.
+const cableRow = {
+  id: "e-cable-row",
+  measurement_type: "reps",
+  equipment: "stack",
+  base_weight_lb: null,
+  plate_sides: null,
+};
+
+// A plate machine counted by plates only: no plates is allowed.
+const hackSquat = {
+  id: "e-hack-squat",
+  measurement_type: "reps",
+  equipment: "plate_machine",
+  base_weight_lb: null,
+  plate_sides: 2,
 };
 
 const plank = {
   id: "e-plank",
   measurement_type: "time",
-  lowest_weight_lb: null,
+  equipment: null,
+  base_weight_lb: null,
+  plate_sides: null,
 };
 
 const stretching = {
   id: "e-stretching",
   measurement_type: "done",
-  lowest_weight_lb: null,
+  equipment: null,
+  base_weight_lb: null,
+  plate_sides: null,
 };
 
 // BENCH TRACKS
@@ -302,9 +332,8 @@ describe("newTrackValues", () => {
       });
     });
 
-    test("raises a weight below the exercise's lowest weight", () => {
-      // Use case: the track was set to 40 lb before you set the bar to
-      // 45 lb.
+    test("raises a weight below the bar", () => {
+      // Use case: older data holds a 40 lb target on a 45 lb bar.
       const lightTrack = {
         exercise_id: "e-bench",
         rule: "single",
@@ -416,7 +445,9 @@ describe("newTrackValues", () => {
       const pushUp = {
         id: "e-push-up",
         measurement_type: "reps",
-        lowest_weight_lb: null,
+        equipment: "bodyweight",
+        base_weight_lb: null,
+        plate_sides: null,
       };
       const challenge = {
         submitted_at: new Date("2026-11-22T18:30:00Z"),
@@ -457,9 +488,9 @@ describe("newTrackValues", () => {
       });
     });
 
-    test("raises a set below the exercise's lowest weight", () => {
-      // Use case: you logged an empty 35 lb bar before you set the
-      // lowest weight to 45 lb.
+    test("raises a set below the bar", () => {
+      // Use case: one day you logged an empty 35 lb bar, lighter than the
+      // 45 lb bar the exercise is set up with.
       const lightBar = {
         submitted_at: new Date("2026-11-22T18:30:00Z"),
         sets: [{ reps: 10, weight_lb: 35, seconds: null }],
@@ -467,19 +498,13 @@ describe("newTrackValues", () => {
       assert.equal(newTrackValues(bench, [], [lightBar]).weight_lb, 45);
     });
 
-    test("raises bodyweight sets on an exercise with a lowest weight", () => {
-      // Use case: you logged dips as bodyweight, then set their lowest
-      // weight to 10 lb for a weighted belt.
-      const dips = {
-        id: "e-dips",
-        measurement_type: "reps",
-        lowest_weight_lb: 10,
-      };
-      const bodyweightDips = {
+    test("keeps a no-plates set on a plates-only machine", () => {
+      // Use case: you warmed up on the empty hack squat sled.
+      const emptySled = {
         submitted_at: new Date("2026-11-22T18:30:00Z"),
         sets: [{ reps: 12, weight_lb: null, seconds: null }],
       };
-      assert.equal(newTrackValues(dips, [], [bodyweightDips]).weight_lb, 10);
+      assert.equal(newTrackValues(hackSquat, [], [emptySled]).weight_lb, null);
     });
 
     test("a time exercise uses its longest set", () => {
@@ -558,7 +583,7 @@ describe("newTrackValues", () => {
   });
 
   describe("from nothing", () => {
-    test("a barbell lift starts at its lowest weight, with no rule", () => {
+    test("a barbell lift starts at the bar, with no rule", () => {
       // Use case: you just created bench and are adding it to a program.
       // There's nothing to copy, so the weight starts at the 45 lb bar.
       assert.deepEqual(newTrackValues(bench, [], []), {
@@ -574,6 +599,21 @@ describe("newTrackValues", () => {
 
     test("a bodyweight lift starts at bodyweight, with no rule", () => {
       assert.deepEqual(newTrackValues(pullUp, [], []), {
+        rule: null,
+        rep_min: null,
+        rep_max: null,
+        target_reps: null,
+        weight_lb: null,
+        target_seconds: null,
+        increment_lb: 5,
+      });
+    });
+
+    test("a stack lift starts with no weight, for the user to type", () => {
+      // Use case: you just created cable row. There's no floor to start
+      // from, so the field is empty and the program can't be saved until
+      // you type a starting weight (018).
+      assert.deepEqual(newTrackValues(cableRow, [], []), {
         rule: null,
         rep_min: null,
         rep_max: null,
@@ -720,7 +760,7 @@ describe("trackErrors", () => {
       assert.deepEqual(trackErrors(pullUp, draft), []);
     });
 
-    test("a weight exactly at the lowest weight", () => {
+    test("a weight exactly at the bar", () => {
       const draft = { ...benchSingleDraft, weight_lb: 45 };
       assert.deepEqual(trackErrors(bench, draft), []);
     });
@@ -865,9 +905,23 @@ describe("trackErrors", () => {
       assert.deepEqual(trackErrors(bench, draft), ["weight_missing"]);
     });
 
-    test("can't go below the lowest weight", () => {
-      // Use case: you typed 40 on a lift whose lowest weight is the 45 lb
-      // bar.
+    test("a stack lift needs a weight", () => {
+      const draft = { ...benchSingleDraft, weight_lb: null };
+      assert.deepEqual(trackErrors(cableRow, draft), ["weight_missing"]);
+    });
+
+    test("a stack lift takes any weight above 0", () => {
+      const draft = { ...benchSingleDraft, weight_lb: 1.25 };
+      assert.deepEqual(trackErrors(cableRow, draft), []);
+    });
+
+    test("a plates-only machine can have no plates", () => {
+      const draft = { ...benchSingleDraft, weight_lb: null };
+      assert.deepEqual(trackErrors(hackSquat, draft), []);
+    });
+
+    test("can't go below the bar", () => {
+      // Use case: you typed 40 on a lift with a 45 lb bar.
       const draft = { ...benchSingleDraft, weight_lb: 40 };
       assert.deepEqual(trackErrors(bench, draft), ["weight_below_lowest"]);
     });
@@ -879,7 +933,7 @@ describe("trackErrors", () => {
       }
     });
 
-    test("an invalid weight isn't also below the lowest weight", () => {
+    test("an invalid weight isn't also below the bar", () => {
       const draft = { ...benchSingleDraft, weight_lb: -5 };
       assert.deepEqual(trackErrors(bench, draft), ["weight_invalid"]);
     });
