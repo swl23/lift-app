@@ -69,21 +69,55 @@ insert into users values (:me, 'me@example.com'),
                          (:friend, 'friend@example.com');
 
 -- ================================================== Build your split
-insert into exercises (id, user_id, name, measurement_type,
-                       lowest_weight_lb) values
-  (:press, :me, 'Chest press', 'reps', 10),
-  (:lat, :me, 'Lateral raise machine', 'reps', 10),
-  (:dips, :me, 'Dips', 'reps', null), -- lowest weight is Bodyweight
-  (:plank, :me, 'Plank', 'reps', null), -- wrong type on purpose
-  (:fpress, :friend, 'Chest press', 'reps', 45);
+insert into exercises (id, user_id, name, measurement_type, equipment,
+                       base_weight_lb, plate_sides) values
+  (:press, :me, 'Chest press', 'reps', 'stack', null, null),
+  (:lat, :me, 'Lateral raise machine', 'reps', 'stack', null, null),
+  (:dips, :me, 'Dips', 'reps', 'bodyweight', null, null),
+  -- wrong type on purpose
+  (:plank, :me, 'Plank', 'reps', 'bodyweight', null, null),
+  (:fpress, :friend, 'Chest press', 'reps', 'barbell', 45, null);
 select must_equal('ok', 'ok', 'two users can each have "Chest press"');
 
+-- Equipment (018)
+insert into exercises (user_id, name, measurement_type, equipment,
+                       base_weight_lb, plate_sides) values
+  (:me, 'Hack squat', 'reps', 'plate_machine', null, 2),
+  (:me, 'Incline leg press', 'reps', 'plate_machine', 118, 2),
+  (:me, 'Landmine row', 'reps', 'plate_machine', null, 1);
+select must_equal('ok', 'ok',
+  'plate machines: plates only, sled counted, one side');
 select must_fail(format($$insert into exercises (user_id, name,
-  measurement_type, lowest_weight_lb) values (%L, 'Wall sit', 'time', 10)$$,
-  :me), 'timed exercise with a lowest weight');
+  measurement_type) values (%L, 'Curl', 'reps')$$, :me),
+  'reps exercise with no equipment');
 select must_fail(format($$insert into exercises (user_id, name,
-  measurement_type, lowest_weight_lb) values (%L, 'Curl', 'reps', 0)$$, :me),
-  'lowest weight of 0 lb');
+  measurement_type, equipment) values (%L, 'Wall sit', 'time', 'bodyweight')$$,
+  :me), 'timed exercise with equipment');
+select must_fail(format($$insert into exercises (user_id, name,
+  measurement_type, equipment) values (%L, 'Squat', 'reps', 'barbell')$$, :me),
+  'barbell with no bar weight');
+select must_fail(format($$insert into exercises (user_id, name,
+  measurement_type, equipment, base_weight_lb, plate_sides) values
+  (%L, 'Bench', 'reps', 'barbell', 45, 1)$$, :me), 'barbell with a side count');
+select must_fail(format($$insert into exercises (user_id, name,
+  measurement_type, equipment, base_weight_lb) values
+  (%L, 'Leg press', 'reps', 'plate_machine', 100)$$, :me),
+  'plate machine with no side count');
+select must_fail(format($$insert into exercises (user_id, name,
+  measurement_type, equipment, base_weight_lb) values
+  (%L, 'Curl', 'reps', 'dumbbells', 5)$$, :me), 'dumbbells with a base weight');
+select must_fail(format($$insert into exercises (user_id, name,
+  measurement_type, equipment, base_weight_lb) values
+  (%L, 'Squat', 'reps', 'barbell', 0)$$, :me), 'bar of 0 lb');
+
+-- Plates (018)
+insert into plates (user_id, weight_lb) values
+  (:me, 45), (:me, 25), (:me, 2.5), (:friend, 45);
+select must_equal('ok', 'ok', 'two users can each have a 45 lb plate');
+select must_fail(format($$insert into plates values (%L, 45.00)$$, :me),
+  'the same plate twice');
+select must_fail(format($$insert into plates values (%L, 0)$$, :me),
+  'plate of 0 lb');
 
 select must_fail(format($$insert into exercises (user_id, name,
   measurement_type) values (%L, ' chest PRESS', 'reps')$$, :me),
@@ -187,7 +221,8 @@ select must_equal('ok', 'ok', 'swap day positions in one transaction');
 
 -- Fixing a wrongly typed exercise that has no logs: the track follows.
 begin;
-update exercises set measurement_type = 'time' where id = :plank;
+update exercises set measurement_type = 'time', equipment = null
+  where id = :plank;
 commit;
 select must_equal((select measurement_type from tracks where id = :tplank),
   'time', 'unlogged exercise changes type and its track follows');
@@ -228,8 +263,9 @@ select must_fail(format($$insert into workouts (user_id, kind) values
 select must_fail(format($$insert into workouts (user_id, kind, day_id)
   values (%L, 'off_program_day', %L)$$, :friend, :up1),
   'workout on another user''s day');
-select must_fail(format($$update exercises set measurement_type = 'time'
-  where id = %L$$, :press), 'change type of a logged exercise (req 3)');
+select must_fail(format($$update exercises set measurement_type = 'time',
+  equipment = null where id = %L$$, :press),
+  'change type of a logged exercise (req 3)');
 select must_fail(format($$delete from exercises where id = %L$$, :press),
   'delete an exercise that has logs');
 
@@ -264,7 +300,8 @@ insert into exercises (id, user_id, name, measurement_type) values
 insert into workout_exercises (id, user_id, workout_id, exercise_id,
                                measurement_type, position, removed_at) values
   (:we6, :me, :w1, :hold, 'time', 5, now());
-update exercises set measurement_type = 'reps' where id = :hold;
+update exercises set measurement_type = 'reps', equipment = 'bodyweight'
+  where id = :hold;
 select must_equal((select measurement_type from workout_exercises
   where id = :we6), 'reps',
   'exercise with no logged sets changes type and its workout row follows');
@@ -348,6 +385,8 @@ select must_equal((select coalesce(slot_id::text, 'empty') || '|' ||
 delete from users where id = :me;
 select must_equal((select count(*)::text from exercises
   where user_id = :me), '0', 'account delete removes everything');
+select must_equal((select count(*)::text from plates where user_id = :me),
+  '0', 'account delete removes plates');
 select must_equal((select count(*)::text from exercises
   where user_id = :friend), '1', 'other user untouched');
 

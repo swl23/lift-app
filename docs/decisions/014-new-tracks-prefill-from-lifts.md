@@ -35,3 +35,10 @@ Tracks get `moved_at` and `created_at` so the app can tell these apart.
 
 - Submitting a workout fills `moved_at` on every track it moves.
 - Pre-filling never sets a weight below the exercise's lowest weight.
+
+## Amendment: lowest weight from equipment (2026-12-20)
+
+The lowest weight is now worked out from the exercise's equipment (018). With
+nothing to copy, a barbell track starts at the bar and a counted sled at the
+sled. Stacks, dumbbells and plates-only machines start empty, so the user types
+a starting weight.

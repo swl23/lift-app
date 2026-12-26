@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-13
+Last updated: 2026-12-20
 
 A short snapshot of where the project stands, so a new chat can pick up without
 rereading the whole repo. Claude updates this file as part of any commit that
@@ -47,6 +47,16 @@ Order:
    done
 
 ## Next step
+
+Equipment and plates, 2026-12-20: record 018 replaces the lowest weight with
+equipment (barbell, plate machine, stack, dumbbells, bodyweight) and adds a
+plates list, shown as plates per side on the open card. Requirements 1, 3, 7, 8,
+22 and 24 updated, 30–32 added; data model, schema (a `plates` table, 67 schema
+checks) and records 009 and 014 amended. Designs on the "Plate loading options"
+canvas, which also settles a round of visual changes: IBM Plex Sans for
+everything, set blocks that split the row, one amber corner for any set that
+fell short, warmer greys, no gradients or pills. Code doesn't follow yet (see
+Open items).
 
 Setup PR 3: shared components (`Button`, `Stepper`, `NumberField`, `Field`,
 `Screen`), each with a brief in `docs/briefs/`. Then the first screen: exercise
@@ -144,22 +154,24 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 ## Where things are
 
 - `docs/requirements.md`: what v1 must do (29 numbered requirements).
-- `docs/data-model.md`: the nine tables, which rules the database enforces and
+- `docs/data-model.md`: the ten tables, which rules the database enforces and
   which the app must (the app list becomes Phase 2 tests).
 - `docs/schema.sql`, `docs/schema-tests.sql`: exact Postgres schema and its
   use-case tests. Needs PostgreSQL 15+. Local install: Homebrew `postgresql@16`,
   keg-only, so binaries are in `/opt/homebrew/opt/postgresql@16/bin`.
 - `docs/style.md`: the visual direction for Phase 3 (colors, type, shapes,
   shared pieces, motion), plus the mockup link.
-- `docs/decisions/`: records 001–017. Latest: 017, an exercise's type locks only
-  once it has a logged set; a type change clears unfit track targets. 016, store
-  functions are per user action. 009 amended 2026-12-05, confirm at Finish (one
-  summary screen). 015, the Phase 3 stack and who writes what. 014, new tracks
-  pre-fill from a moved track, then logged sets, then an unmoved track. 013, the
-  active program is optional (deleting it leaves none active; req 11 and 18
-  updated). 012, program days are editable defaults (add and remove exercises
-  mid-workout); 010 amended to match. 006 amended 2026-11-17 to add single
-  progression; 009 amended 2026-11-17 to add typed values and lowest weight.
+- `docs/decisions/`: records 001–018. Latest: 018, equipment replaces lowest
+  weight, and the app shows plates from a per-user plates list. 017, an
+  exercise's type locks only once it has a logged set; a type change clears
+  unfit track targets. 016, store functions are per user action. 009 amended
+  2026-12-05, confirm at Finish (one summary screen). 015, the Phase 3 stack and
+  who writes what. 014, new tracks pre-fill from a moved track, then logged
+  sets, then an unmoved track. 013, the active program is optional (deleting it
+  leaves none active; req 11 and 18 updated). 012, program days are editable
+  defaults (add and remove exercises mid-workout); 010 amended to match. 006
+  amended 2026-11-17 to add single progression; 009 amended 2026-11-17 to add
+  typed values and lowest weight.
 - `docs/later.md`: deferred features (offline sync, tags, timed progression,
   progress charts, TypeScript, hiding exercises).
 - `examples/current-program.md`: my 4-day split, used as example data only.
@@ -167,4 +179,8 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 
 ## Open items
 
-- None right now.
+- Code for 018: `src/core/equipment.js` (lowest weight, step, plates, history
+  shift; Claude writes tests, I write code), then `lowest_weight_lb` swapped out
+  in `confirmScreen.js`, `tracks.js`, `guards.js`, the store and `seed.js`.
+- `docs/style.md` and the Button brief still describe the old look (Mona Sans,
+  Inter, Aurora gradient, pills); update both to the canvas before Button.
