@@ -18,11 +18,12 @@
  * Functions are added with the screen that needs them (016).
  */
 
+import { baseShift, shiftWeight } from "../core/equipment.js";
 import { mockupData, seedData } from "./seed.js";
 
 // Bump the version if the tables' shape changes, so old data is replaced
 // with a fresh seed instead of breaking the app.
-const DATA_KEY = "lift-data-v1";
+const DATA_KEY = "lift-data-v2";
 const DELAY_KEY = "lift-dev-delay";
 
 const DEFAULT_DELAY_MS = 400;
@@ -35,6 +36,8 @@ const MESSAGES = {
     "This exercise has logged sets or is on a program, so it can't be deleted.",
   type_locked:
     "This exercise has logged sets, so its measurement type can't change.",
+  equipment_locked:
+    "This exercise has logged sets, so its equipment can't change.",
 };
 
 // The error every store function throws. error.code is one of the keys in
@@ -228,6 +231,35 @@ function moveTrackToType(track, type) {
   }
 }
 
+// Moves every weight of the exercise by shift_lb, after its bar or counted
+// sled changed (req 32, 018). Logged weights and tracks count no weight as
+// 0, so turning a sled count on gives them the sled. A set's target and a
+// next weight move only when they were set: an empty target means freeform,
+// and an unconfirmed next weight was never kept.
+function shiftHistory(tables, exerciseId, shift_lb) {
+  tables.tracks
+    .filter((track) => track.exercise_id === exerciseId)
+    .forEach((track) => {
+      track.weight_lb = shiftWeight(track.weight_lb, shift_lb);
+    });
+  workoutRowsOf(tables, exerciseId).forEach((workoutRow) => {
+    if (workoutRow.confirmed_at !== null) {
+      workoutRow.next_weight_lb = shiftWeight(
+        workoutRow.next_weight_lb,
+        shift_lb,
+      );
+    }
+    tables.sets
+      .filter((set) => set.workout_exercise_id === workoutRow.id)
+      .forEach((set) => {
+        set.weight_lb = shiftWeight(set.weight_lb, shift_lb);
+        if (set.target_weight_lb !== null) {
+          set.target_weight_lb = shiftWeight(set.target_weight_lb, shift_lb);
+        }
+      });
+  });
+}
+
 // ---------- Exercises (req 1–3) ----------
 
 // Every exercise, A to Z.
@@ -249,8 +281,9 @@ async function loadExercise(id) {
   }));
 }
 
-// row: { name, measurement_type, lowest_weight_lb }, from exerciseRow in
-// src/core/guards.js. Returns the saved exercise with its id.
+// row: { name, measurement_type, equipment, base_weight_lb, plate_sides },
+// from exerciseRow in src/core/guards.js. Returns the saved exercise with
+// its id.
 async function createExercise(row) {
   return write((tables) => {
     if (tables.exercises.some((each) => sameName(each.name, row.name))) {
@@ -260,7 +293,9 @@ async function createExercise(row) {
       id: crypto.randomUUID(),
       name: row.name,
       measurement_type: row.measurement_type,
-      lowest_weight_lb: row.lowest_weight_lb,
+      equipment: row.equipment,
+      base_weight_lb: row.base_weight_lb,
+      plate_sides: row.plate_sides,
       created_at: new Date(),
     };
     tables.exercises.push(exercise);
@@ -268,10 +303,12 @@ async function createExercise(row) {
   });
 }
 
-// Same row shape as createExercise. A new type is refused once the exercise
-// has logged sets. Otherwise its tracks follow and lose the targets that
-// don't fit, and its set-less workout rows follow and lose any confirmed
-// next target (017). Returns the saved exercise.
+// Same row shape as createExercise. A new type or equipment is refused once
+// the exercise has logged sets (req 3). Otherwise, on a new type its tracks
+// follow and lose the targets that don't fit, and its set-less workout rows
+// follow and lose any confirmed next target (017). A new bar or counted
+// sled weight moves its whole history by the difference (req 32). Returns
+// the saved exercise.
 async function updateExercise(id, row) {
   return write((tables) => {
     const exercise = findOrFail(tables.exercises, id);
@@ -296,9 +333,19 @@ async function updateExercise(id, row) {
       });
     }
 
+    if (row.equipment !== exercise.equipment && isLogged(tables, id)) {
+      throw new StoreError("equipment_locked");
+    }
+    const shift = baseShift(exercise, row);
+    if (shift !== 0) {
+      shiftHistory(tables, id, shift);
+    }
+
     exercise.name = row.name;
     exercise.measurement_type = row.measurement_type;
-    exercise.lowest_weight_lb = row.lowest_weight_lb;
+    exercise.equipment = row.equipment;
+    exercise.base_weight_lb = row.base_weight_lb;
+    exercise.plate_sides = row.plate_sides;
     return exercise;
   });
 }

@@ -1,6 +1,6 @@
 /*
  * Guards: checks the app makes before letting an action go through.
- * Decisions 010, 012, 013; requirements 1, 18, 19, 28, 29.
+ * Decisions 010, 012, 013, 018; requirements 1, 18, 19, 28, 29.
  *
  *
  * SHAPES (table rows, column names unchanged)
@@ -11,13 +11,17 @@
  *   program        { id, next_day_id }
  *   slot           { id, day_id }
  *   exercise draft what the "new exercise" form holds before saving:
- *                  { name, measurement_type, lowest_weight_chosen,
- *                    lowest_weight_lb }
+ *                  { name, measurement_type, equipment, base_weight_lb,
+ *                    counts_sled, plate_sides }
  *                  measurement_type: "reps" | "time" | "done" | null
  *                    (null = not picked yet)
- *                  lowest_weight_chosen: false until the user picks
- *                    Bodyweight or types a weight
- *                  lowest_weight_lb: a number, or null for Bodyweight
+ *                  equipment: "barbell" | "plate_machine" | "stack" |
+ *                    "dumbbells" | "bodyweight" | null (not picked yet)
+ *                  base_weight_lb: the bar or sled weight field. The form
+ *                    pre-fills 45 for a barbell. null = left blank
+ *                  counts_sled: the plate machine's "Count the sled's
+ *                    weight" switch
+ *                  plate_sides: 1 or 2 for a plate machine, else null
  *
  * ---------------------------------------------------------------------------
  *
@@ -91,17 +95,20 @@
  *   Output: the problems, in this order, or [] when it can be saved:
  *     "name_blank"                  name is empty or only spaces
  *     "measurement_type_missing"    measurement_type is null
- *     "lowest_weight_not_chosen"    a reps exercise, and
- *                                   lowest_weight_chosen is false
- *     "lowest_weight_not_positive"  a reps exercise with a chosen weight
- *                                   of 0 or less, or NaN (Bodyweight is
- *                                   null)
- *   Lowest weight is only checked for reps exercises; time and done
- *   exercises ignore those fields (the form hides them).
+ *     "equipment_missing"           a reps exercise with no equipment
+ *     "base_weight_missing"         a barbell, or a plate machine that
+ *                                   counts its sled, with no weight
+ *     "base_weight_invalid"         that weight is 0 or less, NaN,
+ *                                   10,000 or more, or has more than 2
+ *                                   decimal places
+ *     "plate_sides_missing"         a plate machine with no side count
+ *   Equipment is only checked for reps exercises, and the weight and sides
+ *   only for the equipment that asks for them; the form hides the rest.
  *
  * ---------------------------------------------------------------------------
  *
- * exerciseRow(draft) -> { name, measurement_type, lowest_weight_lb }
+ * exerciseRow(draft)
+ *   -> { name, measurement_type, equipment, base_weight_lb, plate_sides }
  *
  *   Where it fits: Save on the "new exercise" form. Turns the draft into
  *   the exercises row to insert.
@@ -111,9 +118,11 @@
  *   Output:
  *     name              trimmed of spaces at both ends
  *     measurement_type  as given
- *     lowest_weight_lb  as given for reps; null for time and done, even if
- *                       the draft still holds a weight from before the
- *                       user switched type
+ *     equipment         as given for reps; null for time and done
+ *     base_weight_lb    the bar, or the sled when it's counted; else null
+ *     plate_sides       plate machines only; else null
+ *   Fields the form hides are dropped, even if the draft still holds them
+ *   from before the user switched type or equipment.
  *
  *   Throws: exerciseErrors(draft) isn't empty.
  *
@@ -502,82 +511,161 @@ describe("slotFitsWorkout", () => {
 });
 
 describe("exerciseErrors", () => {
-  test("a complete reps exercise with a bar weight has no errors", () => {
+  test("a barbell with its bar weight has no errors", () => {
     const draft = {
-      name: "Bench press",
+      name: "Squat",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), []);
   });
 
-  test("a reps exercise with Bodyweight chosen has no errors", () => {
+  test("a plate machine counted by plates only has no errors", () => {
+    // Hack squat as I log it: plates only, on both sides.
     const draft = {
-      name: "Pull-up",
+      name: "Hack squat",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: null,
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: 2,
     };
     assert.deepEqual(exerciseErrors(draft), []);
   });
 
-  test("a reps exercise needs a lowest weight choice", () => {
+  test("a plate machine that counts its sled has no errors", () => {
+    const draft = {
+      name: "Incline leg press",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      counts_sled: true,
+      plate_sides: 2,
+    };
+    assert.deepEqual(exerciseErrors(draft), []);
+  });
+
+  test("stacks, dumbbells and bodyweight ask nothing more", () => {
+    for (const equipment of ["stack", "dumbbells", "bodyweight"]) {
+      const draft = {
+        name: "Some lift",
+        measurement_type: "reps",
+        equipment: equipment,
+        base_weight_lb: null,
+        counts_sled: false,
+        plate_sides: null,
+      };
+      assert.deepEqual(exerciseErrors(draft), [], equipment);
+    }
+  });
+
+  test("a reps exercise needs its equipment", () => {
     // Use case: you type a name, pick Reps, and tap Save without picking
-    // Bodyweight or a weight. There's no default (req 1).
+    // the equipment. There's no default (req 1).
     const draft = {
       name: "Cable fly",
       measurement_type: "reps",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
-    assert.deepEqual(exerciseErrors(draft), ["lowest_weight_not_chosen"]);
+    assert.deepEqual(exerciseErrors(draft), ["equipment_missing"]);
   });
 
-  test("a chosen weight must be above 0", () => {
-    const zero = {
-      name: "Cable fly",
+  test("a barbell needs a bar weight", () => {
+    // Use case: you clear the pre-filled 45 and tap Save.
+    const draft = {
+      name: "Squat",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 0,
+      equipment: "barbell",
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
-    const negative = {
-      name: "Cable fly",
-      measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: -5,
-    };
-    assert.deepEqual(exerciseErrors(zero), ["lowest_weight_not_positive"]);
-    assert.deepEqual(exerciseErrors(negative), ["lowest_weight_not_positive"]);
+    assert.deepEqual(exerciseErrors(draft), ["base_weight_missing"]);
   });
 
-  test("a weight that isn't a number is an error", () => {
+  test("a counted sled needs its weight", () => {
+    // Use case: you switch on "Count the sled's weight" and leave it blank.
+    const draft = {
+      name: "Incline leg press",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      counts_sled: true,
+      plate_sides: 2,
+    };
+    assert.deepEqual(exerciseErrors(draft), ["base_weight_missing"]);
+  });
+
+  test("a bar or sled weight must be a valid weight", () => {
     // Use case: on the decimal keypad you type "4..5"; it turns into NaN.
-    const draft = {
-      name: "Cable fly",
-      measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: NaN,
-    };
-    assert.deepEqual(exerciseErrors(draft), ["lowest_weight_not_positive"]);
+    for (const weight of [0, -5, NaN, 10000, 45.255]) {
+      const draft = {
+        name: "Squat",
+        measurement_type: "reps",
+        equipment: "barbell",
+        base_weight_lb: weight,
+        counts_sled: false,
+        plate_sides: null,
+      };
+      assert.deepEqual(
+        exerciseErrors(draft),
+        ["base_weight_invalid"],
+        String(weight),
+      );
+    }
   });
 
-  test("a time exercise needs no lowest weight", () => {
+  test("a sled weight left in the field doesn't count when switched off", () => {
+    // Use case: you type 118, then switch the sled count off again.
+    const draft = {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 0,
+      counts_sled: false,
+      plate_sides: 2,
+    };
+    assert.deepEqual(exerciseErrors(draft), []);
+  });
+
+  test("a plate machine needs a side count", () => {
+    const draft = {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
+    };
+    assert.deepEqual(exerciseErrors(draft), ["plate_sides_missing"]);
+  });
+
+  test("a time exercise needs no equipment", () => {
     const draft = {
       name: "Plank",
       measurement_type: "time",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), []);
   });
 
-  test("a done exercise needs no lowest weight", () => {
+  test("a done exercise needs no equipment", () => {
     const draft = {
       name: "Stretching",
       measurement_type: "done",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), []);
   });
@@ -586,14 +674,18 @@ describe("exerciseErrors", () => {
     const empty = {
       name: "",
       measurement_type: "time",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     const spaces = {
       name: "   ",
       measurement_type: "time",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(empty), ["name_blank"]);
     assert.deepEqual(exerciseErrors(spaces), ["name_blank"]);
@@ -603,23 +695,29 @@ describe("exerciseErrors", () => {
     const draft = {
       name: "Farmer carry",
       measurement_type: null,
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), ["measurement_type_missing"]);
   });
 
   test("lists every problem, in order", () => {
-    // Use case: you tap Save on a reps exercise with nothing else filled.
+    // Use case: a plate machine with a blank name, a counted sled with no
+    // weight, and no side count.
     const draft = {
       name: " ",
       measurement_type: "reps",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      counts_sled: true,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), [
       "name_blank",
-      "lowest_weight_not_chosen",
+      "base_weight_missing",
+      "plate_sides_missing",
     ]);
   });
 
@@ -627,8 +725,10 @@ describe("exerciseErrors", () => {
     const draft = {
       name: "",
       measurement_type: null,
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseErrors(draft), [
       "name_blank",
@@ -638,10 +738,12 @@ describe("exerciseErrors", () => {
 
   test("doesn't change its input", () => {
     const draft = {
-      name: "  Bench press  ",
+      name: "  Squat  ",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
     const copy = structuredClone(draft);
     exerciseErrors(draft);
@@ -650,57 +752,109 @@ describe("exerciseErrors", () => {
 });
 
 describe("exerciseRow", () => {
-  test("a reps exercise keeps its lowest weight", () => {
+  test("a barbell keeps its bar weight", () => {
     const draft = {
-      name: "Bench press",
+      name: "Squat",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseRow(draft), {
-      name: "Bench press",
+      name: "Squat",
       measurement_type: "reps",
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      plate_sides: null,
     });
   });
 
-  test("Bodyweight is saved as null", () => {
+  test("a counted sled keeps its weight and sides", () => {
     const draft = {
-      name: "Pull-up",
+      name: "Incline leg press",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: null,
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      counts_sled: true,
+      plate_sides: 2,
     };
     assert.deepEqual(exerciseRow(draft), {
-      name: "Pull-up",
+      name: "Incline leg press",
       measurement_type: "reps",
-      lowest_weight_lb: null,
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      plate_sides: 2,
+    });
+  });
+
+  test("a sled that isn't counted is saved as null", () => {
+    // Use case: you type 118, then switch the sled count off.
+    const draft = {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: 118,
+      counts_sled: false,
+      plate_sides: 2,
+    };
+    assert.deepEqual(exerciseRow(draft), {
+      name: "Hack squat",
+      measurement_type: "reps",
+      equipment: "plate_machine",
+      base_weight_lb: null,
+      plate_sides: 2,
+    });
+  });
+
+  test("drops a bar weight left over from switching to dumbbells", () => {
+    // Use case: you pick Barbell (45 pre-filled), then Dumbbells. The form
+    // hides the weight but still holds it; the database would refuse it.
+    const draft = {
+      name: "Shoulder press",
+      measurement_type: "reps",
+      equipment: "dumbbells",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: 2,
+    };
+    assert.deepEqual(exerciseRow(draft), {
+      name: "Shoulder press",
+      measurement_type: "reps",
+      equipment: "dumbbells",
+      base_weight_lb: null,
+      plate_sides: null,
     });
   });
 
   test("trims spaces from the name", () => {
     const draft = {
-      name: "  Bench press ",
+      name: "  Squat ",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
-    assert.equal(exerciseRow(draft).name, "Bench press");
+    assert.equal(exerciseRow(draft).name, "Squat");
   });
 
-  test("drops a weight left over from switching to time", () => {
-    // Use case: you pick Reps, type 45, then switch to Time. The form
-    // hides the weight but still holds it; the database would refuse it.
+  test("drops equipment left over from switching to time", () => {
+    // Use case: you pick Reps and Barbell, then switch to Time.
     const draft = {
       name: "Plank",
       measurement_type: "time",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.deepEqual(exerciseRow(draft), {
       name: "Plank",
       measurement_type: "time",
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      plate_sides: null,
     });
   });
 
@@ -708,18 +862,22 @@ describe("exerciseRow", () => {
     const draft = {
       name: "Cable fly",
       measurement_type: "reps",
-      lowest_weight_chosen: false,
-      lowest_weight_lb: null,
+      equipment: null,
+      base_weight_lb: null,
+      counts_sled: false,
+      plate_sides: null,
     };
     assert.throws(() => exerciseRow(draft));
   });
 
   test("doesn't change its input", () => {
     const draft = {
-      name: "  Bench press  ",
+      name: "  Squat  ",
       measurement_type: "reps",
-      lowest_weight_chosen: true,
-      lowest_weight_lb: 45,
+      equipment: "barbell",
+      base_weight_lb: 45,
+      counts_sled: false,
+      plate_sides: null,
     };
     const copy = structuredClone(draft);
     exerciseRow(draft);

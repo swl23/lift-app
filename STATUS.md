@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-20
+Last updated: 2026-12-26
 
 A short snapshot of where the project stands, so a new chat can pick up without
 rereading the whole repo. Claude updates this file as part of any commit that
@@ -55,8 +55,15 @@ plates list, shown as plates per side on the open card. Requirements 1, 3, 7, 8,
 checks) and records 009 and 014 amended. Designs on the "Plate loading options"
 canvas, which also settles a round of visual changes: IBM Plex Sans for
 everything, set blocks that split the row, one amber corner for any set that
-fell short, warmer greys, no gradients or pills. Code doesn't follow yet (see
-Open items).
+fell short, warmer greys, no gradients or pills.
+
+Code for 018, 2026-12-20 (Claude wrote this round's core code at my request):
+`src/core/equipment.js` (weight limits, plates per side, history shift);
+`confirmScreen.js`, `tracks.js` and `guards.js` use equipment instead of the
+lowest weight; the store saves equipment, refuses an equipment change once
+logged and shifts history on a bar or sled change; the seed has equipment and
+starting plates. Plates store functions come with the plates screen (016). 502
+tests in all.
 
 Setup PR 3: shared components (`Button`, `Stepper`, `NumberField`, `Field`,
 `Screen`), each with a brief in `docs/briefs/`. Then the first screen: exercise
@@ -153,7 +160,7 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 
 ## Where things are
 
-- `docs/requirements.md`: what v1 must do (29 numbered requirements).
+- `docs/requirements.md`: what v1 must do (32 numbered requirements).
 - `docs/data-model.md`: the ten tables, which rules the database enforces and
   which the app must (the app list becomes Phase 2 tests).
 - `docs/schema.sql`, `docs/schema-tests.sql`: exact Postgres schema and its
@@ -179,8 +186,5 @@ Step 5 done 2026-11-18: `src/core/workout.js` passes 146 tests. Submit uses
 
 ## Open items
 
-- Code for 018: `src/core/equipment.js` (lowest weight, step, plates, history
-  shift; Claude writes tests, I write code), then `lowest_weight_lb` swapped out
-  in `confirmScreen.js`, `tracks.js`, `guards.js`, the store and `seed.js`.
 - `docs/style.md` and the Button brief still describe the old look (Mona Sans,
   Inter, Aurora gradient, pills); update both to the canvas before Button.

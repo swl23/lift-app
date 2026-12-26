@@ -1,27 +1,34 @@
 /*
  * Finish summary rules: the − / + buttons, typed values, which exercises get
- * a row, and the change chips. Decision 009 (and its amendment); requirements
- * 1, 15, 21, 23, 24.
+ * a row, and the change chips. Decisions 009 (and its amendments) and 018;
+ * requirements 1, 15, 21, 23, 24.
  *
- * Weights are numbers in lb; null = Bodyweight, as in the tables.
- * lowest_weight_lb is the exercise's floor for targets: a number, or null when
- * the exercise's lowest weight is Bodyweight.
+ * Weights are numbers in lb; null = no weight (Bodyweight, or no plates), as
+ * in the tables. `limits` is what weightLimits in equipment.js returns for the
+ * exercise: { lowest_lb, allows_empty, step_lb }.
+ *   lowest_lb: the floor for targets (the bar, a counted sled), or null when
+ *     there's none above 0.
+ *   allows_empty: whether no weight is a valid target (bodyweight, plates
+ *     only).
+ *   step_lb: how far − and + move.
  *
- * stepWeight(weight_lb, direction, lowest_weight_lb) -> weight_lb
- *   direction "up" or "down". Moves exactly 2.5 lb from the current value,
+ * stepWeight(weight_lb, direction, limits) -> weight_lb
+ *   direction "up" or "down". Moves exactly one step from the current value,
  *   even an odd one (46.25 -> 48.75).
- *   - Up: Bodyweight -> 2.5. No upper limit, except the database's: a step
+ *   - Up: no weight -> one step. No upper limit, except the database's: a step
  *     that would reach 10,000 lb or more does nothing.
- *   - Down, lowest weight is a number: stops at the floor (47 -> 45 on a
- *     45 lb bar, never Bodyweight). A value already below the floor (the
- *     floor was raised later) doesn't move down.
- *   - Down, lowest weight is Bodyweight: from 2.5 lb or less -> Bodyweight.
- *     Bodyweight stays Bodyweight.
+ *   - Down, with a floor: stops at the floor (47 -> 45 on a 45 lb bar, never
+ *     no weight). A value already below the floor (the floor was raised
+ *     later) doesn't move down.
+ *   - Down, when no weight is allowed: from one step or less -> no weight. No
+ *     weight stays no weight.
+ *   - Down, with neither (stacks, dumbbells): stops above 0. A step that would
+ *     reach 0 or below does nothing.
  *
  * stepReps(reps, direction) -> reps
  *   Moves 1, between 1 and 200, ignoring the rep range.
  *
- * parseWeight(text, lowest_weight_lb, previous) -> weight_lb
+ * parseWeight(text, limits, previous) -> weight_lb
  *   A typed weight. Spaces around it are ignored. Accepted: a number with at
  *   most 2 decimal places (".5" is 0.5), above 0, under 10,000, and at least
  *   the floor when the floor is a number. Anything else returns `previous`
@@ -94,8 +101,16 @@ import {
   changeLabels,
 } from "./confirmScreen.js";
 
-const BAR = 45; // barbell lift: lowest weight is the bar
-const BODYWEIGHT = null; // dips: lowest weight is Bodyweight
+// A 45 lb bar, with 1.25 lb plates making 2.5 lb steps.
+const BAR = { lowest_lb: 45, allows_empty: false, step_lb: 2.5 };
+// Dips: no weight is a valid target.
+const BODYWEIGHT = { lowest_lb: null, allows_empty: true, step_lb: 2.5 };
+// A cable or dumbbell lift: anything above 0.
+const STACK = { lowest_lb: null, allows_empty: false, step_lb: 2.5 };
+// A 45 lb bar with 2.5 lb plates on both sides: 5 lb steps.
+const BAR_BY_5 = { lowest_lb: 45, allows_empty: false, step_lb: 5 };
+// A plates-only machine with 2.5 lb plates on both sides.
+const PLATES_ONLY = { lowest_lb: null, allows_empty: true, step_lb: 5 };
 
 describe("stepWeight: up", () => {
   test("adds 2.5 lb", () => {
@@ -148,17 +163,47 @@ describe("stepWeight: down with a weight floor", () => {
     assert.equal(stepWeight(2, "down", BAR), 2);
   });
 
-  test("a small floor works the same way", () => {
-    // Dumbbell curl with a 2.5 lb floor: never Bodyweight.
-    assert.equal(stepWeight(2.5, "down", 2.5), 2.5);
-  });
-
   test("rounds away floating point drift", () => {
-    assert.equal(stepWeight(3.57, "down", 1), 1.07);
+    const floorOf1 = { lowest_lb: 1, allows_empty: false, step_lb: 2.5 };
+    assert.equal(stepWeight(3.57, "down", floorOf1), 1.07);
   });
 });
 
-describe("stepWeight: down when the lowest weight is Bodyweight", () => {
+describe("stepWeight: down on a stack or dumbbells (above 0)", () => {
+  test("takes off 2.5 lb", () => {
+    assert.equal(stepWeight(10, "down", STACK), 7.5);
+  });
+
+  test("an odd weight can land under 2.5", () => {
+    assert.equal(stepWeight(3.75, "down", STACK), 1.25);
+  });
+
+  test("2.5 lb stays, never no weight", () => {
+    assert.equal(stepWeight(2.5, "down", STACK), 2.5);
+  });
+
+  test("a typed weight under one step stays", () => {
+    assert.equal(stepWeight(1.25, "down", STACK), 1.25);
+  });
+});
+
+describe("stepWeight: the step follows the plates", () => {
+  test("adds and takes off 5 lb", () => {
+    assert.equal(stepWeight(135, "up", BAR_BY_5), 140);
+    assert.equal(stepWeight(135, "down", BAR_BY_5), 130);
+  });
+
+  test("stops at the bar", () => {
+    assert.equal(stepWeight(47.5, "down", BAR_BY_5), 45);
+  });
+
+  test("plates only: no plates goes to one step, and back", () => {
+    assert.equal(stepWeight(null, "up", PLATES_ONLY), 5);
+    assert.equal(stepWeight(5, "down", PLATES_ONLY), null);
+  });
+});
+
+describe("stepWeight: down when no weight is allowed", () => {
   test("takes off 2.5 lb above 2.5", () => {
     assert.equal(stepWeight(10, "down", BODYWEIGHT), 7.5);
   });
@@ -222,6 +267,10 @@ describe("parseWeight", () => {
 
   test("accepts any weight above 0 when the floor is Bodyweight", () => {
     assert.equal(parseWeight("1", BODYWEIGHT, null), 1);
+  });
+
+  test("accepts any weight above 0 on a stack, even under one step", () => {
+    assert.equal(parseWeight("1.25", STACK, 10), 1.25);
   });
 
   test("rejects a weight below the floor", () => {
